@@ -50,7 +50,8 @@ knorr-tracker/
 ├── diagnostics/            dev-инструменты для подключения новых магазинов
 │                           (diag_next/cards/pcard/link — дамп структуры страницы)
 ├── docs/                   DEPLOY.md
-└── backups/                старые бэкапы баз
+├── backup_dbs.py           автобэкап баз перед каждым сбором (хранит 30 дней)
+└── backups/                снапшоты баз по дням (восстановление: cp backups/... prices.db)
 ```
 
 ## Магазины и бренды

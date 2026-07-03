@@ -95,6 +95,13 @@ def main():
           + (" (по очереди)" if serial else " (параллельно)"))
     print("=" * 55)
 
+    # -- Бэкап баз ДО сбора: сохраняем вчерашнее целое состояние ----
+    try:
+        import backup_dbs
+        backup_dbs.backup_all()
+    except Exception as e:
+        print(f"   Бэкап не удался (сбор продолжаю): {e}")
+
     errors = {}   # шаг -> текст ошибки (для проверочного итога в конце)
 
     if serial:

@@ -11,6 +11,7 @@ PYTHON="/Library/Frameworks/Python.framework/Versions/3.11/bin/python3"
 [ -x "$PYTHON" ] || PYTHON="$(command -v python3)"
 
 echo "===== $(date) ====="
+"$PYTHON" backup_dbs.py     # снапшот баз ДО сбора (backups/, 30 дней)
 "$PYTHON" scrape_to_db.py
 
 # Отправляем свежую базу на сервер (если настроен config_local.py)
