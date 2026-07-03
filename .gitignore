@@ -1,0 +1,14 @@
+# личные данные сервера — НЕ коммитить
+config_local.py
+
+# базы данных (данные, не код; бэкапятся отдельно tar-архивом и на сервере)
+*.db
+backups/
+
+# отладочный и служебный мусор
+debug_okey.html
+knorr_scrape.log
+__pycache__/
+*.pyc
+.DS_Store
+knorr_vse_magaziny.xlsx

@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Кнорр · Тепловая карта</title>
+<script>
+(function(){if(localStorage.getItem('theme')==='light')document.documentElement.classList.add('light')})();
+function toggleTheme(){var l=document.documentElement.classList.toggle('light');localStorage.setItem('theme',l?'light':'dark');var b=document.getElementById('themeBtn');if(b)b.textContent=l?'☀️':'🌙';}
+document.addEventListener('DOMContentLoaded',function(){var b=document.getElementById('themeBtn');if(b)b.textContent=document.documentElement.classList.contains('light')?'☀️':'🌙';});
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0f1419; --panel:#1a2029; --panel2:#222a35; --line:#2c3744;
+  --text:#e7edf3; --muted:#8b97a6; --accent:#34c759; --blue:#4aa3ff;
+  --shadow:0 4px 24px rgba(0,0,0,.35);
+}
+:root.light{
+  --bg:#eef1f6; --panel:#ffffff; --panel2:#eef2f7; --line:#dce2ea;
+  --text:#1a2029; --muted:#5e6b7a; --shadow:0 4px 20px rgba(40,55,80,.10);
+}
+:root.light header{background:rgba(255,255,255,.82)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  background:var(--bg);color:var(--text);font-size:14px}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1500px;margin:0 auto;padding:0 24px 40px}
+
+header{position:sticky;top:0;z-index:50;background:rgba(15,20,25,.85);
+  backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.hd{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 24px;max-width:1500px;margin:0 auto}
+.logo{font-size:20px;font-weight:700;margin-right:auto;display:flex;align-items:center;gap:10px}
+.logo .dot{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent)}
+select{padding:9px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);
+  color:var(--text);font-size:14px;cursor:pointer;outline:none}
+.lbl{font-size:12px;color:var(--muted);margin-right:6px}
+.btn{padding:10px 16px;background:var(--panel2);color:var(--text);border:1px solid var(--line);
+  border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;transition:.15s}
+.btn:hover{filter:brightness(1.15)}
+
+.intro{margin:22px 0 14px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.intro h1{font-size:20px;font-weight:700}
+.intro p{color:var(--muted);font-size:13px;max-width:560px}
+.legend{display:flex;align-items:center;gap:10px;margin-left:auto;font-size:12px;color:var(--muted)}
+.legend .bar{width:160px;height:12px;border-radius:6px;
+  background:linear-gradient(90deg,#15803d,#b45309,#b91c1c)}
+
+.tablewrap{background:var(--panel);border:1px solid var(--line);border-radius:16px;
+  box-shadow:var(--shadow);overflow:auto;max-height:calc(100vh - 190px)}
+table{border-collapse:separate;border-spacing:0;width:100%}
+th,td{padding:11px 12px;text-align:center;white-space:nowrap;font-size:13px}
+thead th{position:sticky;top:0;z-index:3;background:var(--panel2);color:var(--muted);
+  font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;
+  border-bottom:1px solid var(--line)}
+/* первый столбец (название) — липкий слева */
+th.name,td.name{position:sticky;left:0;z-index:2;background:var(--panel);text-align:left;
+  min-width:240px;max-width:340px;white-space:normal;border-right:1px solid var(--line)}
+thead th.name{z-index:4;background:var(--panel2)}
+td.name .t{font-weight:600;line-height:1.25}
+td.name .c{font-size:11px;color:var(--muted);margin-top:2px}
+td.name .sp{font-size:11px;color:var(--blue);font-weight:600}
+tbody tr:hover td{background:var(--panel2)}
+tbody tr:hover td.cell{filter:brightness(1.12)}
+
+td.cell{color:#fff;font-weight:700;text-shadow:0 1px 2px rgba(0,0,0,.45);border:1px solid rgba(0,0,0,.18)}
+td.cell .min{display:inline-block;margin-left:5px;font-size:11px;opacity:.95}
+td.empty{color:var(--muted)}
+.foot{margin-top:12px;color:var(--muted);font-size:12px}
+.empty-state{text-align:center;padding:80px 20px;color:var(--muted)}
+
+/* =========== PREMIUM DARK =========== */
+@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+body{font-family:'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  background:
+   radial-gradient(900px 520px at 10% -10%, rgba(52,199,89,.10), transparent 60%),
+   radial-gradient(820px 520px at 102% -4%, rgba(74,163,255,.08), transparent 55%),
+   var(--bg);
+  background-attachment:fixed}
+.tablewrap{
+  background:linear-gradient(180deg, rgba(34,42,53,.55), rgba(24,30,39,.6));
+  backdrop-filter:blur(16px) saturate(120%);-webkit-backdrop-filter:blur(16px) saturate(120%);
+  border:1px solid rgba(255,255,255,.07);
+  box-shadow:0 12px 42px rgba(0,0,0,.42);
+  animation:fadeUp .6s cubic-bezier(.2,.7,.3,1) both;animation-delay:.08s}
+:root.light .tablewrap{background:rgba(255,255,255,.94);
+  border:1px solid rgba(20,40,70,.07);box-shadow:0 10px 30px rgba(40,55,80,.10)}
+.intro{animation:fadeUp .55s cubic-bezier(.2,.7,.3,1) both}
+.logo .dot{box-shadow:0 0 16px var(--accent),0 0 5px var(--accent)}
+.logo{background:linear-gradient(90deg,#fff,#a7b6c5);-webkit-background-clip:text;
+  background-clip:text;color:transparent}
+:root.light .logo{background:none;color:var(--text)}
+.btn{transition:.2s}.btn:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(0,0,0,.35)}
+header{background:rgba(13,18,23,.7)}
+.legend .bar{box-shadow:0 0 12px rgba(0,0,0,.3)}
+*::-webkit-scrollbar{width:10px;height:10px}
+*::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:10px}
+*::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.2)}
+
+/* === УСИЛЕННОЕ СВЕЧЕНИЕ === */
+@keyframes pulseDot{0%,100%{box-shadow:0 0 10px var(--accent),0 0 4px var(--accent)}
+  50%{box-shadow:0 0 24px var(--accent),0 0 11px var(--accent)}}
+@keyframes drift{0%{transform:translate(0,0)}50%{transform:translate(34px,22px)}100%{transform:translate(0,0)}}
+body::before{content:"";position:fixed;inset:-25%;z-index:-1;pointer-events:none;
+  background:
+   radial-gradient(440px 340px at 20% 16%, rgba(52,199,89,.20), transparent 62%),
+   radial-gradient(440px 340px at 82% 8%, rgba(74,163,255,.16), transparent 62%);
+  filter:blur(22px);animation:drift 16s ease-in-out infinite}
+:root.light body::before{opacity:.5}
+.logo .dot{animation:pulseDot 2.4s ease-in-out infinite;width:11px;height:11px}
+.legend .bar{box-shadow:0 0 16px rgba(52,199,89,.25)}
+
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+
+@media(max-width:640px){
+  header{position:fixed;top:0;left:0;right:0;z-index:100}
+  body{padding-top:58px}
+  .hd{padding:9px 12px;gap:8px;flex-wrap:nowrap;overflow-x:auto}
+  .logo{font-size:15px;flex-shrink:0;white-space:nowrap}
+  header .btn{padding:7px 10px;font-size:12px;flex-shrink:0}
+  select{padding:7px 9px;font-size:12px;flex-shrink:0}
+  .lbl{display:none}
+  .wrap{padding:0 12px 30px}
+  .legend{display:none}
+  th.name,td.name{min-width:150px;max-width:170px}
+  th,td{padding:9px 8px;font-size:12px}
+  .tablewrap{max-height:none}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hd">
+    <a class="logo" href="/?brand={{brand}}" title="На главную — самый свежий день"><span class="dot"></span> {{brand}} · карта</a>
+    <button class="btn" id="themeBtn" onclick="toggleTheme()" title="Сменить тему" style="padding:10px 12px">🌙</button>
+    <a href="/?date={{date}}&brand={{brand}}" class="btn">← Дашборд</a>
+    <a href="/analytics?date={{date}}&brand={{brand}}" class="btn">📊 Аналитика</a>
+    <form method="get" action="/heatmap" style="display:flex;gap:10px;align-items:center">
+      <span><span class="lbl">Бренд</span>
+        <select name="brand" onchange="this.form.submit()" style="font-weight:700">
+          {% for b in brands %}<option value="{{b}}" {% if b==brand %}selected{% endif %}>{{b}}</option>{% endfor %}
+        </select></span>
+      <span><span class="lbl">День</span>
+        <select name="date" onchange="this.form.submit()">
+          {% for d in dates %}<option value="{{d}}" {% if d==date %}selected{% endif %}>{{d}}</option>{% endfor %}
+        </select></span>
+      <span><span class="lbl">Категория</span>
+        <select name="category" onchange="this.form.submit()">
+          {% for c in categories %}<option value="{{c}}" {% if c==category %}selected{% endif %}>{{c}}</option>{% endfor %}
+        </select></span>
+    </form>
+  </div>
+</header>
+
+<div class="wrap">
+{% if not rows %}
+  <div class="empty-state">Нет данных для карты. Соберите цены: <code>python3 update_all.py</code></div>
+{% else %}
+  <div class="intro">
+    <div>
+      <h1>🗺 Тепловая карта цен</h1>
+      <p>Цвет — цена товара в магазине: <b style="color:#22c55e">зелёный</b> дешевле,
+         <b style="color:#ef4444">красный</b> дороже. Раскраска по каждой строке отдельно,
+         так что «зелёный» = самый выгодный магазин для этого товара.</p>
+    </div>
+    <div class="legend">дешевле <span class="bar"></span> дороже</div>
+  </div>
+
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="name">Товар</th>
+          {% for s in stores %}<th>{{ s }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td class="name">
+            <div class="t">{{ row.name }}</div>
+            <div class="c">{{ row.category }}{% if row.save_pct >= 1 %} · <span class="sp">разброс {{ row.save_pct }}%</span>{% endif %}</div>
+          </td>
+          {% for s in stores %}
+            {% set cell = row.cells[s] %}
+            {% if cell %}
+              <td class="cell" style="background:{{ cell.color }}">
+                {{ '%.0f'|format(cell.promo) }}{% if cell.is_min and stores|length > 1 %}<span class="min">✓</span>{% endif %}
+              </td>
+            {% else %}
+              <td class="empty">·</td>
+            {% endif %}
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="foot">Товаров: {{ rows|length }} · магазинов: {{ stores|length }} · ✓ — самый дешёвый магазин для товара · отсортировано по разбросу цен</div>
+{% endif %}
+</div>
+</body>
+</html>

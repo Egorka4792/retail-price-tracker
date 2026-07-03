@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ssh *)",
+      "Bash(curl -sk -o /dev/null -w \"HTTP %{http_code}\\\\n\" \"https://78-17-33-38.sslip.io:8443/\")",
+      "Bash(curl -sk -I \"https://78-17-33-38.sslip.io:8443/\")",
+      "Bash(python3 *)",
+      "Bash(git init *)",
+      "Bash(git config *)",
+      "Bash(git add *)"
+    ]
+  }
+}
