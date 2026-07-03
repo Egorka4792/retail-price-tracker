@@ -3,131 +3,25 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Кнорр · Аналитика</title>
-<script>
-(function(){if(localStorage.getItem('theme')==='light')document.documentElement.classList.add('light')})();
-function toggleTheme(){var l=document.documentElement.classList.toggle('light');localStorage.setItem('theme',l?'light':'dark');var b=document.getElementById('themeBtn');if(b)b.textContent=l?'☀️':'🌙';}
-document.addEventListener('DOMContentLoaded',function(){var b=document.getElementById('themeBtn');if(b)b.textContent=document.documentElement.classList.contains('light')?'☀️':'🌙';});
-</script>
+<title>{{brand}} · аналитика</title>
+{% include "_theme.html" %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0f1419;--panel:#1a2029;--panel2:#222a35;--line:#2c3744;--text:#e7edf3;
-  --muted:#8b97a6;--accent:#34c759;--up:#ff5a52;--down:#34c759;--blue:#4aa3ff;
-  --gold:#ffb340;--shadow:0 4px 24px rgba(0,0,0,.35)}
-:root.light{--bg:#eef1f6;--panel:#ffffff;--panel2:#eef2f7;--line:#dce2ea;
-  --text:#1a2029;--muted:#5e6b7a;--shadow:0 4px 20px rgba(40,55,80,.10)}
-:root.light header{background:rgba(255,255,255,.82)}
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);font-size:14px}
-a{color:inherit;text-decoration:none}
-.wrap{max-width:1400px;margin:0 auto;padding:0 24px 40px}
-header{position:sticky;top:0;z-index:50;background:rgba(15,20,25,.85);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
-.hd{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 24px;max-width:1400px;margin:0 auto}
-.logo{font-size:20px;font-weight:700;margin-right:auto;display:flex;align-items:center;gap:10px}
-.logo .dot{width:10px;height:10px;border-radius:50%;background:var(--blue);box-shadow:0 0 12px var(--blue)}
-.nav{display:flex;gap:8px;margin-right:12px}
-.nav a{padding:8px 14px;border-radius:9px;font-size:14px;color:var(--muted)}
-.nav a.active{background:var(--panel2);color:var(--text)}
-select{padding:9px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font-size:14px;cursor:pointer;outline:none}
-.lbl{font-size:12px;color:var(--muted);margin-right:6px}
-section{margin:22px 0}
-.grid{display:grid;gap:16px}
+/* ---- страница: аналитика ---- */
 .g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:1fr 1fr 1fr}
 @media(max-width:1000px){.g2,.g3{grid-template-columns:1fr}}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:var(--shadow)}
-.panel h3{font-size:15px;margin-bottom:14px;display:flex;align-items:center;gap:8px}
-.panel h3 .tag{font-size:11px;color:var(--muted);font-weight:400;margin-left:auto}
 .li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
 .li:last-child{border:none}
 .li .nm{flex:1;min-width:0}
 .li .nm .t{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.li .nm .s{font-size:11px;color:var(--muted)}
-.li .pr{text-align:right;white-space:nowrap;font-weight:700}
-.badge{font-size:12px;font-weight:700;padding:3px 9px;border-radius:8px;white-space:nowrap}
-.badge.green{background:rgba(52,199,89,.15);color:var(--down)}
-.badge.red{background:rgba(255,90,82,.15);color:var(--up)}
-.badge.gold{background:rgba(255,179,64,.15);color:var(--gold)}
-.badge.blue{background:rgba(74,163,255,.15);color:var(--blue)}
-table{width:100%;border-collapse:collapse}
-th,td{padding:9px 8px;text-align:left;border-bottom:1px solid var(--line);font-size:13px}
-th{font-size:11px;color:var(--muted);text-transform:uppercase}
-td.n{text-align:right;font-weight:600}
-.muted{color:var(--muted)}.empty{color:var(--muted);padding:14px 0;font-size:13px}
+.li .nm .s{font-size:11px;color:var(--muted);margin-top:1px}
+.li .pr{text-align:right;white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
+.li .pr .s{font-weight:400}
+td.n{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 .bigrow{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
-.bigrow .v{font-size:28px;font-weight:700}
-
-/* =========== PREMIUM DARK =========== */
-@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
-body{font-family:'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-  background:
-   radial-gradient(900px 520px at 10% -10%, rgba(74,163,255,.10), transparent 60%),
-   radial-gradient(820px 520px at 102% -4%, rgba(52,199,89,.08), transparent 55%),
-   var(--bg);
-  background-attachment:fixed}
-.panel{
-  background:linear-gradient(180deg, rgba(34,42,53,.62), rgba(24,30,39,.62));
-  backdrop-filter:blur(16px) saturate(120%);-webkit-backdrop-filter:blur(16px) saturate(120%);
-  border:1px solid rgba(255,255,255,.07);
-  box-shadow:0 12px 42px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.05);
-  transition:transform .28s cubic-bezier(.2,.7,.3,1),box-shadow .28s,border-color .28s}
-:root.light .panel{
-  background:linear-gradient(180deg, rgba(255,255,255,.92), rgba(247,250,253,.86));
-  border:1px solid rgba(20,40,70,.07);box-shadow:0 10px 30px rgba(40,55,80,.10)}
-.panel:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.12);
-  box-shadow:0 18px 50px rgba(0,0,0,.48)}
-section{animation:fadeUp .6s cubic-bezier(.2,.7,.3,1) both}
-section:nth-of-type(2){animation-delay:.07s}
-section:nth-of-type(3){animation-delay:.14s}
-section:nth-of-type(4){animation-delay:.21s}
-.bigrow .v{font-weight:800;letter-spacing:-.5px}
-.logo .dot{box-shadow:0 0 16px var(--blue),0 0 5px var(--blue)}
-.logo{background:linear-gradient(90deg,#fff,#a7b6c5);-webkit-background-clip:text;
-  background-clip:text;color:transparent}
-:root.light .logo{background:none;color:var(--text)}
-.nav a{transition:.18s}.nav a:hover{color:var(--text);background:rgba(255,255,255,.05)}
-header{background:rgba(13,18,23,.7)}
-#themeBtn{transition:.2s}#themeBtn:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(0,0,0,.35)}
-*::-webkit-scrollbar{width:10px;height:10px}
-*::-webkit-scrollbar-thumb{background:rgba(255,255,255,.09);border-radius:10px}
-*::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.18)}
-
-/* === УСИЛЕННОЕ СВЕЧЕНИЕ === */
-@keyframes pulseDot{0%,100%{box-shadow:0 0 10px var(--blue),0 0 4px var(--blue)}
-  50%{box-shadow:0 0 24px var(--blue),0 0 11px var(--blue)}}
-@keyframes drift{0%{transform:translate(0,0)}50%{transform:translate(34px,22px)}100%{transform:translate(0,0)}}
-body::before{content:"";position:fixed;inset:-25%;z-index:-1;pointer-events:none;
-  background:
-   radial-gradient(440px 340px at 20% 16%, rgba(74,163,255,.18), transparent 62%),
-   radial-gradient(440px 340px at 82% 8%, rgba(52,199,89,.15), transparent 62%);
-  filter:blur(22px);animation:drift 16s ease-in-out infinite}
-:root.light body::before{opacity:.5}
-.logo .dot{animation:pulseDot 2.4s ease-in-out infinite;width:11px;height:11px}
-.panel:hover{box-shadow:0 22px 60px rgba(0,0,0,.5),0 0 32px rgba(74,163,255,.14)}
-#themeBtn:hover{box-shadow:0 8px 24px rgba(0,0,0,.4),0 0 22px rgba(74,163,255,.25)}
-
-@media(prefers-reduced-motion:reduce){*{animation:none!important}}
-
-/* === МОБИЛЬНАЯ ВЕРСИЯ === */
+.bigrow .v{font-size:26px;font-weight:700;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+.pempty{color:var(--muted);padding:14px 0;font-size:13px}
 @media(max-width:640px){
-  /* шапка фиксируется сверху одной компактной строкой (листается вбок) */
-  header{position:fixed;top:0;left:0;right:0;z-index:100}
-  body{padding-top:58px}
-  .hd{padding:9px 12px;gap:8px;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}
-  .logo{font-size:15px;margin-right:4px;flex-shrink:0;white-space:nowrap}
-  .nav{margin-right:4px;flex-shrink:0}
-  .nav a{padding:7px 10px;font-size:12px;white-space:nowrap}
-  .hd form{flex-wrap:nowrap;flex-shrink:0}
-  select{padding:7px 9px;font-size:12px;flex-shrink:0}
-  .lbl{display:none}
-  .wrap{padding:0 12px 30px}
-  section{margin:14px 0}
-  .g2,.g3{grid-template-columns:1fr}
-  .panel{padding:16px}
-  .panel h3{font-size:14px;flex-wrap:wrap}
-  .panel h3 .tag{margin-left:0;flex-basis:100%}
   .li .nm .t{white-space:normal}
 }
 </style>
@@ -135,12 +29,16 @@ body::before{content:"";position:fixed;inset:-25%;z-index:-1;pointer-events:none
 <body>
 <header>
   <div class="hd">
-    <a class="logo" href="/?brand={{brand}}" title="На главную — самый свежий день"><span class="dot"></span> {{brand}} · аналитика</a>
-    <button id="themeBtn" onclick="toggleTheme()" title="Сменить тему" style="padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--text);cursor:pointer;font-size:14px;margin-right:4px">🌙</button>
-    <div class="nav"><a href="/?date={{date}}&brand={{brand}}">Дашборд</a><a class="active" href="/analytics?date={{date}}&brand={{brand}}">Аналитика</a><a href="/heatmap?date={{date}}&brand={{brand}}">Карта</a></div>
-    <form method="get" action="/analytics" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+    <a class="logo" href="/?brand={{brand}}" title="На главную — самый свежий день"><span class="dot"></span> {{brand}} · цены</a>
+    <nav class="nav">
+      <a href="/?date={{date}}&brand={{brand}}">Дашборд</a>
+      <a class="active" href="/analytics?date={{date}}&brand={{brand}}">Аналитика</a>
+      <a href="/heatmap?date={{date}}&brand={{brand}}">Карта</a>
+    </nav>
+    <button class="btn" id="themeBtn" onclick="toggleTheme()" title="Сменить тему">🌙</button>
+    <form method="get" action="/analytics" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       <span><span class="lbl">Бренд</span>
-        <select name="brand" onchange="this.form.submit()" style="font-weight:700">
+        <select name="brand" onchange="this.form.submit()" style="font-weight:600">
           {% for b in brands %}<option value="{{b}}" {% if b==brand %}selected{% endif %}>{{b}}</option>{% endfor %}
         </select></span>
       <span><span class="lbl">День</span>
@@ -157,13 +55,13 @@ body::before{content:"";position:fixed;inset:-25%;z-index:-1;pointer-events:none
 
 <div class="wrap">
 {% if not dates %}
-  <div class="empty" style="padding:80px;text-align:center"><h2>Нет данных</h2><p>Запустите <code>python3 update_all.py</code></p></div>
+  <div class="empty"><h2>Нет данных</h2><p>Запустите <code>python3 update_all.py</code></p></div>
 {% else %}
 
   <!-- ГДЕ ВЫГОДНЕЕ -->
   <section class="grid g2">
     <div class="panel">
-      <h3>🏆 Индекс магазинов <span class="tag">100 = всегда дешевле всех</span></h3>
+      <h3>Индекс магазинов <span class="tag">100 = всегда дешевле всех</span></h3>
       <canvas id="indexChart" height="150"></canvas>
       <div style="margin-top:12px">
         {% for x in store_index %}
@@ -174,38 +72,38 @@ body::before{content:"";position:fixed;inset:-25%;z-index:-1;pointer-events:none
       </div>
     </div>
     <div class="panel">
-      <h3>💸 Где выгоднее всего купить <span class="tag">экономия к средней цене</span></h3>
+      <h3>Где выгоднее всего купить <span class="tag">экономия к средней цене</span></h3>
       {% if best_savings %}{% for x in best_savings %}
       <div class="li"><span class="badge green">−{{x.save_pct}}%</span>
         <div class="nm"><div class="t">{{x.name}}</div><div class="s">дешевле всех: {{x.best_store}}</div></div>
-        <div class="pr">{{"%.0f"|format(x.best)}} ₽<div class="s muted" style="font-weight:400">сред. {{"%.0f"|format(x.avg)}}</div></div></div>
-      {% endfor %}{% else %}<div class="empty">Нет товаров в 2+ магазинах</div>{% endif %}
+        <div class="pr">{{"%.0f"|format(x.best)}} ₽<div class="s muted">сред. {{"%.0f"|format(x.avg)}}</div></div></div>
+      {% endfor %}{% else %}<div class="pempty">Нет товаров в 2+ магазинах</div>{% endif %}
     </div>
   </section>
 
   <!-- РАЗБРОС + СКИДКИ -->
   <section class="grid g2">
     <div class="panel">
-      <h3>↔️ Самый большой разброс цен <span class="tag">где выгодно выбирать магазин</span></h3>
+      <h3>Самый большой разброс цен <span class="tag">где выгодно выбирать магазин</span></h3>
       {% if spread %}{% for x in spread %}
       <div class="li"><span class="badge gold">{{"%.0f"|format(x.spread)}} ₽</span>
         <div class="nm"><div class="t">{{x.name}}</div><div class="s">дешевле: {{x.best_store}} {{"%.0f"|format(x.best)}}₽ · дороже: {{"%.0f"|format(x.worst)}}₽</div></div></div>
-      {% endfor %}{% else %}<div class="empty">Нет данных</div>{% endif %}
+      {% endfor %}{% else %}<div class="pempty">Нет данных</div>{% endif %}
     </div>
     <div class="panel">
-      <h3>🔥 Топ скидок сейчас <span class="tag">% от обычной цены</span></h3>
+      <h3>Топ скидок сейчас <span class="tag">% от обычной цены</span></h3>
       {% if top_discounts %}{% for x in top_discounts %}
       <div class="li"><span class="badge red">−{{x.pct}}%</span>
         <div class="nm"><div class="t">{{x.name}}</div><div class="s">{{x.store}}</div></div>
-        <div class="pr">{{"%.0f"|format(x.promo)}} ₽<div class="s muted" style="font-weight:400;text-decoration:line-through">{{"%.0f"|format(x.regular)}}</div></div></div>
-      {% endfor %}{% else %}<div class="empty">Скидок нет</div>{% endif %}
+        <div class="pr">{{"%.0f"|format(x.promo)}} ₽<div class="s muted" style="text-decoration:line-through">{{"%.0f"|format(x.regular)}}</div></div></div>
+      {% endfor %}{% else %}<div class="pempty">Скидок нет</div>{% endif %}
     </div>
   </section>
 
   <!-- ГЛУБИНА СКИДОК + ИСТОР. МИНИМУМ -->
   <section class="grid g2">
     <div class="panel">
-      <h3>📉 Глубина скидок по магазинам</h3>
+      <h3>Глубина скидок по магазинам</h3>
       <table><thead><tr><th>Магазин</th><th class="n">Со скидкой</th><th class="n">Средняя скидка</th></tr></thead><tbody>
       {% for x in discount_depth %}
         <tr><td>{{x.store}}</td><td class="n">{{x.discounted}}/{{x.total}} ({{x.share}}%)</td>
@@ -214,80 +112,81 @@ body::before{content:"";position:fixed;inset:-25%;z-index:-1;pointer-events:none
       </tbody></table>
     </div>
     <div class="panel">
-      <h3>⭐ Исторический минимум <span class="tag">самая низкая цена за всё время</span></h3>
+      <h3>Исторический минимум <span class="tag">самая низкая цена за всё время</span></h3>
       {% if hist_lows %}{% for x in hist_lows %}
       <div class="li"><span class="badge green">мин</span>
         <div class="nm"><div class="t">{{x.name}}</div><div class="s">{{x.store}} · {{x.days}} дн. наблюдений</div></div>
         <div class="pr">{{"%.0f"|format(x.price)}} ₽</div></div>
-      {% endfor %}{% else %}<div class="empty">Появится, когда накопится история (2+ дня)</div>{% endif %}
+      {% endfor %}{% else %}<div class="pempty">Появится, когда накопится история (2+ дня)</div>{% endif %}
     </div>
   </section>
 
   <!-- ДИНАМИКА -->
   <section class="panel">
-    <h3>📈 Индекс цен Кнорр во времени <span class="tag">первый день = 100</span></h3>
+    <h3>Индекс цен во времени <span class="tag">первый день = 100</span></h3>
     {% if inflation|length > 1 %}<canvas id="inflChart" height="80"></canvas>
-    {% else %}<div class="empty">Нужно 2+ дня данных — график появится со временем</div>{% endif %}
+    {% else %}<div class="pempty">Нужно 2+ дня данных — график появится со временем</div>{% endif %}
   </section>
 
   <section class="grid g2">
     <div class="panel">
-      <h3>🔺 Подорожало за неделю <span class="tag">{% if period_base %}с {{period_base}}{% endif %}</span></h3>
+      <h3>Подорожало за неделю <span class="tag">{% if period_base %}с {{period_base}}{% endif %}</span></h3>
       {% if period_ups %}{% for x in period_ups %}
       <div class="li"><span class="badge red">+{{x.pct}}%</span>
         <div class="nm"><div class="t">{{x.name}}</div><div class="s">{{x.store}}</div></div>
-        <div class="pr">{{"%.0f"|format(x.new)}} ₽<div class="s muted" style="font-weight:400">было {{"%.0f"|format(x.old)}}</div></div></div>
-      {% endfor %}{% else %}<div class="empty">Пока недостаточно истории</div>{% endif %}
+        <div class="pr">{{"%.0f"|format(x.new)}} ₽<div class="s muted">было {{"%.0f"|format(x.old)}}</div></div></div>
+      {% endfor %}{% else %}<div class="pempty">Пока недостаточно истории</div>{% endif %}
     </div>
     <div class="panel">
-      <h3>🔻 Подешевело за неделю <span class="tag">{% if period_base %}с {{period_base}}{% endif %}</span></h3>
+      <h3>Подешевело за неделю <span class="tag">{% if period_base %}с {{period_base}}{% endif %}</span></h3>
       {% if period_downs %}{% for x in period_downs %}
       <div class="li"><span class="badge green">{{x.pct}}%</span>
         <div class="nm"><div class="t">{{x.name}}</div><div class="s">{{x.store}}</div></div>
-        <div class="pr">{{"%.0f"|format(x.new)}} ₽<div class="s muted" style="font-weight:400">было {{"%.0f"|format(x.old)}}</div></div></div>
-      {% endfor %}{% else %}<div class="empty">Пока недостаточно истории</div>{% endif %}
+        <div class="pr">{{"%.0f"|format(x.new)}} ₽<div class="s muted">было {{"%.0f"|format(x.old)}}</div></div></div>
+      {% endfor %}{% else %}<div class="pempty">Пока недостаточно истории</div>{% endif %}
     </div>
   </section>
 
   <!-- АССОРТИМЕНТ -->
   <section class="grid g3">
     <div class="panel">
-      <h3>🆕 Появилось <span class="tag">с прошлого сбора</span></h3>
+      <h3>Появилось <span class="tag">с прошлого сбора</span></h3>
       <div class="bigrow"><span class="v" style="color:var(--blue)">{{appeared|length}}</span><span class="muted">товаров</span></div>
       {% for x in appeared[:10] %}<div class="li"><div class="nm"><div class="t">{{x.name}}</div><div class="s">{{x.store}}</div></div></div>{% endfor %}
-      {% if not appeared %}<div class="empty">Ничего нового</div>{% endif %}
+      {% if not appeared %}<div class="pempty">Ничего нового</div>{% endif %}
     </div>
     <div class="panel">
-      <h3>📭 Пропало <span class="tag">с прошлого сбора</span></h3>
+      <h3>Пропало <span class="tag">с прошлого сбора</span></h3>
       <div class="bigrow"><span class="v" style="color:var(--up)">{{disappeared|length}}</span><span class="muted">товаров</span></div>
       {% for x in disappeared[:10] %}<div class="li"><div class="nm"><div class="t">{{x.name}}</div><div class="s">{{x.store}}</div></div></div>{% endfor %}
-      {% if not disappeared %}<div class="empty">Ничего не пропало</div>{% endif %}
+      {% if not disappeared %}<div class="pempty">Ничего не пропало</div>{% endif %}
     </div>
     <div class="panel">
-      <h3>💎 Эксклюзивы <span class="tag">только в 1 магазине</span></h3>
+      <h3>Эксклюзивы <span class="tag">только в 1 магазине</span></h3>
       <div class="bigrow"><span class="v" style="color:var(--gold)">{{exclusives|length}}</span><span class="muted">позиций</span></div>
       {% for x in exclusives[:10] %}<div class="li"><div class="nm"><div class="t">{{x.name}}</div><div class="s">{{x.store}}</div></div>
         <div class="pr">{% if x.price %}{{"%.0f"|format(x.price)}} ₽{% endif %}</div></div>{% endfor %}
-      {% if not exclusives %}<div class="empty">Нет</div>{% endif %}
+      {% if not exclusives %}<div class="pempty">Нет</div>{% endif %}
     </div>
   </section>
 {% endif %}
 </div>
 
 <script>
-const GRID='rgba(255,255,255,.06)',MUTED='#8b97a6';
+const LIGHT=document.documentElement.classList.contains('light');
+const GRID=LIGHT?'rgba(25,35,55,.08)':'rgba(255,255,255,.05)';
+const MUTED=LIGHT?'#66707f':'#8d97a5';
 Chart.defaults.color=MUTED;Chart.defaults.font.family="Inter,-apple-system,sans-serif";
 Chart.defaults.font.size=12;
-Chart.defaults.plugins.tooltip.backgroundColor='rgba(18,24,32,.96)';
+Chart.defaults.plugins.tooltip.backgroundColor='rgba(14,18,24,.96)';
 Chart.defaults.plugins.tooltip.padding=11;Chart.defaults.plugins.tooltip.cornerRadius=10;
-Chart.defaults.animation={duration:900,easing:'easeOutQuart'};
-const PALETTE=['#34c759','#4aa3ff','#ffb340','#bf5af2','#5ac8fa','#ff8a5b','#ff5a52'];
+Chart.defaults.animation={duration:700,easing:'easeOutQuart'};
 
 const idx={{ store_index|tojson if store_index else '[]' }};
 if(idx && idx.length){
   new Chart(document.getElementById('indexChart'),{type:'bar',
     data:{labels:idx.map(x=>x.store),datasets:[{data:idx.map(x=>x.index),
-      backgroundColor:idx.map((x,i)=>i===0?'#34c759':'#4aa3ff'),borderRadius:6}]},
+      backgroundColor:idx.map((x,i)=>i===0?'#3fc783':'#6ea8ff'),borderRadius:6}]},
     options:{indexAxis:'y',plugins:{legend:{display:false},
       tooltip:{callbacks:{label:c=>'индекс '+c.parsed.x+' (дешевле всех '+idx[c.dataIndex].cheapest+'×)'}}},
       scales:{x:{grid:{color:GRID},min:95},y:{grid:{display:false},ticks:{font:{size:11}}}}}});
@@ -297,7 +196,7 @@ const infl={{ inflation|tojson if inflation else '[]' }};
 if(infl && infl.length>1){
   new Chart(document.getElementById('inflChart'),{type:'line',
     data:{labels:infl.map(x=>x.date),datasets:[{label:'Индекс',data:infl.map(x=>x.index),
-      borderColor:'#4aa3ff',backgroundColor:'rgba(74,163,255,.12)',fill:true,tension:.3,pointRadius:3}]},
+      borderColor:'#6ea8ff',backgroundColor:'rgba(110,168,255,.10)',fill:true,tension:.3,pointRadius:3}]},
     options:{plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>'индекс '+c.parsed.y+' · сред. '+infl[c.dataIndex].avg+'₽'}}},
       scales:{y:{grid:{color:GRID}},x:{grid:{color:GRID}}}}});
 }
@@ -308,7 +207,7 @@ if(infl && infl.length>1){
   document.querySelectorAll('.bigrow .v').forEach(el=>{
     const target=parseInt((el.textContent||'').replace(/\D/g,''),10);
     if(isNaN(target)) return;
-    const dur=900,t0=performance.now();
+    const dur=800,t0=performance.now();
     function step(t){const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,3);
       el.textContent=Math.round(target*e); if(k<1)requestAnimationFrame(step); else el.textContent=target;}
     el.textContent='0'; requestAnimationFrame(step);
