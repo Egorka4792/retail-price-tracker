@@ -12,11 +12,10 @@
 import asyncio
 import json
 import re
-from urllib.parse import quote
-import pandas as pd
 from playwright.async_api import async_playwright, TimeoutError as PWTimeout
 
 import db  # для is_brand (фильтр по активному бренду)
+from scraper_common import dedupe
 
 SEARCH_QUERY = "Кнорр"
 OUTPUT_FILE  = "knorr_vse_magaziny.xlsx"
@@ -32,15 +31,6 @@ def kopecks(val):
     if isinstance(val, (int, float)):
         return f"{val / 100:.2f}"
     return ""
-
-
-def dedupe(lst):
-    seen, out = set(), []
-    for p in lst:
-        k = p["Название"].lower()
-        if k not in seen:
-            seen.add(k); out.append(p)
-    return out
 
 
 async def close_popups(page):
@@ -281,54 +271,11 @@ async def run_magnit(context, page, results):
 
 LENTA_URL = "https://lenta.com/api-gateway/v1/catalog/items"
 
-# Адрес доставки определяет магазин (Гипер или Супер) — как shopCode у Магнита.
-# Куки App_Cache_* захвачены через DevTools.
-# Чтобы добавить Лента Супер — выберите адрес супермаркета на lenta.com,
-# скопируйте куки App_Cache_MissionAddressMode и App_Cache_MPK и вставьте ниже.
-
-LENTA_SUPER_MPK = "mp80-661295c9cbf9d6b2f6428414504a8deed3020641"
-LENTA_SUPER_ADDRESS = (
-    "%7B%22t%22%3A%22delivery%22%2C%22ids%22%3Afalse%2C%22ma%22%3A%7B%22i%22%3A%22"
-    "1543545543%22%2C%22af%22%3A%22%D0%BF%D0%BE%D1%81%D1%91%D0%BB%D0%BE%D0%BA%20%D0"
-    "%9A%D0%BE%D0%BC%D0%BC%D1%83%D0%BD%D0%B0%D1%80%D0%BA%D0%B0%2C%20%D1%83%D0%BB%D0"
-    "%B8%D1%86%D0%B0%20%D0%90%D0%BB%D0%B5%D0%BA%D1%81%D0%B0%D0%BD%D0%B4%D1%80%D1%8B"
-    "%20%D0%9C%D0%BE%D0%BD%D0%B0%D1%85%D0%BE%D0%B2%D0%BE%D0%B9%2C%20%D0%B4.%2021%D0"
-    "%90%2C%20%D0%BA%D0%B2.%2012%22%2C%22st%22%3A%22%D1%83%D0%BB%D0%B8%D1%86%D0%B0"
-    "%20%D0%90%D0%BB%D0%B5%D0%BA%D1%81%D0%B0%D0%BD%D0%B4%D1%80%D1%8B%20%D0%9C%D0%BE"
-    "%D0%BD%D0%B0%D1%85%D0%BE%D0%B2%D0%BE%D0%B9%22%2C%22tt%22%3A%22%D0%BF%D0%BE%D1"
-    "%81%D1%91%D0%BB%D0%BE%D0%BA%20%D0%9A%D0%BE%D0%BC%D0%BC%D1%83%D0%BD%D0%B0%D1%80"
-    "%D0%BA%D0%B0%22%2C%22s%22%3Atrue%2C%22zt%22%3A%22common%22%2C%22f%22%3A%2212"
-    "%22%2C%22la%22%3A%2255.57007%22%2C%22lo%22%3A%2237.477741%22%7D%7D"
-)
-
-# Лента Гипер — адрес Петровка обслуживается гипермаркетом (склад mp300).
-# Адрес собираем из dict и кодируем (как делает сам сайт).
-LENTA_GIPER_MPK = "mp300-b1de0bac2c257f3257bf5ef2eea4ecbc"
-LENTA_GIPER_ADDRESS = quote(json.dumps({
-    "t": "delivery", "ids": False,
-    "ma": {
-        "i": "1572098015",
-        "af": "Москва, улица Петровка, д. 28, стр. 8, кв. 12",
-        "st": "улица Петровка", "tt": "Москва",
-        "s": True, "zt": "common", "f": "12",
-        "la": "55.766771047", "lo": "37.61637219",
-    },
-}, ensure_ascii=False, separators=(",", ":")))
-
-LENTA_STORES = [
-    {
-        "label": "Лента Супер",
-        "cookies": [
-            {"name": "App_Cache_CitySlug", "value": "moscow",              "domain": ".lenta.com", "path": "/"},
-            {"name": "App_Cache_MPK",      "value": LENTA_SUPER_MPK,        "domain": ".lenta.com", "path": "/"},
-            {"name": "App_Cache_MissionAddressMode", "value": LENTA_SUPER_ADDRESS, "domain": ".lenta.com", "path": "/"},
-        ],
-    },
-    # Лента Гипер убрана из автосбора: каталог Гипера привязан к серверной
-    # сессии с выбранным адресом доставки (Петровка), которого нет в свежем
-    # автобраузере — он откатывается на дефолтный Супер. Гипер можно собирать
-    # только через вашу реальную сессию Chrome (как Окей). См. ниже.
-]
+# Каталог Ленты привязан к адресу доставки в сессии, автобраузер блокируется
+# (401/Qrator) — поэтому обе Ленты собираются через РЕАЛЬНЫЙ Chrome:
+# lenta_giper_parser.py (порт 9222) и lenta_multi.py (9223–9225).
+# Здесь остаются только функции запросов (lenta_search и др.) — их
+# импортируют оба этих скрипта.
 
 
 def lenta_parse(data):
@@ -449,178 +396,6 @@ async def lenta_search(page, headers, label):
             break
 
     return dedupe(all_products)
-
-
-async def run_lenta(context, page, results):
-    print("\n" + "=" * 55)
-    print("  ЛЕНТА")
-    print("=" * 55)
-
-    for store in LENTA_STORES:
-        label = store["label"]
-        print(f"\n>>> {label}")
-
-        # Ставим куки адреса ДО загрузки страницы,
-        # чтобы сессия привязалась к нужному магазину.
-        if store["cookies"]:
-            await context.add_cookies(store["cookies"])
-
-        search_url = f"https://lenta.com/search/{SEARCH_QUERY.lower()}/"
-        try:
-            await page.goto(search_url, wait_until="domcontentloaded", timeout=40000)
-        except PWTimeout:
-            pass
-        await page.wait_for_timeout(6000)
-        await close_popups(page)
-        await page.wait_for_timeout(1000)
-
-        headers = await lenta_build_headers(context)
-        products = await lenta_search(page, headers, label)
-        results[label] = products
-        print(f"  Итого: {len(products)}")
-
-
-# ===================================================================
-#  ОКЕЙ (okeydostavka.ru) — парсим карточки прямо со страницы
-# ===================================================================
-# Движок WebSphere Commerce: цены/наличие размазаны по разным XHR,
-# поэтому проще считать готовые карточки с отрендеренной страницы.
-# Защита debugger срабатывает только при открытом DevTools — Playwright
-# его не открывает, поэтому страница грузится нормально.
-
-OKEY_SEARCH_URL = (
-    "https://www.okeydostavka.ru/webapp/wcs/stores/servlet/SearchDisplay"
-    "?storeId=10151&catalogId=10551&langId=-20&sType=SimpleSearch"
-    "&resultCatEntryType=2&showResultsPage=true&searchSource=Q"
-    "&beginIndex={begin}&pageSize={size}&searchTerm={term}"
-)
-
-# JS вытаскивает карточки товаров: имя + текущая и старая цена.
-# Перебирает несколько вариантов вёрстки.
-OKEY_EXTRACT_JS = """
-() => {
-    const out = [];
-    const tiles = document.querySelectorAll(
-        '.product, li.product, [class*="product_listing"] [class*="product"], ' +
-        '[class*="ItemThumb"], [id^="product_"]'
-    );
-    const seen = new Set();
-    tiles.forEach(tile => {
-        const nameEl = tile.querySelector(
-            '.product_name, .name, [class*="ProductName"], [class*="product-name"], ' +
-            'a[href*="/product/"], a[title]'
-        );
-        let name = nameEl ? (nameEl.getAttribute('title') || nameEl.textContent).trim() : '';
-        if (!name || seen.has(name)) return;
-
-        const curEl = tile.querySelector(
-            '.product_price, .price, [class*="ProductPrice"], [class*="price_now"], ' +
-            '[class*="current"], [class*="sale"], .price_value'
-        );
-        const oldEl = tile.querySelector(
-            '.old_price, .was_price, [class*="oldPrice"], [class*="price_old"], ' +
-            's, del, strike, [class*="strike"]'
-        );
-
-        const cur = curEl ? curEl.textContent.trim() : '';
-        const old = oldEl ? oldEl.textContent.trim() : '';
-        if (!cur && !old) return;
-
-        seen.add(name);
-        out.push({ name, cur, old });
-    });
-    return out;
-}
-"""
-
-
-def okey_price(text):
-    """'92,99 ₽' → '92.99'. Берём только цифры и разделитель."""
-    if not text:
-        return ""
-    m = re.search(r"(\d[\d\s]*[.,]?\d*)", text.replace("\xa0", " "))
-    if not m:
-        return ""
-    return m.group(1).replace(" ", "").replace(",", ".").rstrip(".")
-
-
-async def run_okey(context, page, results):
-    print("\n" + "=" * 55)
-    print("  ОКЕЙ")
-    print("=" * 55)
-
-    # «Прогреваем» сессию — сначала заходим на главную, чтобы пройти
-    # серверную проверку и получить куки, и только потом в поиск.
-    print("  [Окей] Захожу на главную для прохождения защиты...")
-    try:
-        await page.goto("https://www.okeydostavka.ru/", wait_until="domcontentloaded", timeout=40000)
-    except PWTimeout:
-        pass
-    await page.wait_for_timeout(8000)
-    await close_popups(page)
-    await page.wait_for_timeout(2000)
-
-    all_products = []
-    page_size = 36
-    begin = 0
-    first = True
-
-    while begin < page_size * 20:
-        url = OKEY_SEARCH_URL.format(
-            begin=begin, size=page_size, term=SEARCH_QUERY.lower()
-        )
-        try:
-            await page.goto(url, wait_until="domcontentloaded", timeout=40000)
-        except PWTimeout:
-            pass
-        await page.wait_for_timeout(3000)
-        await close_popups(page)
-
-        # На первой странице ждём пока пользователь пройдёт проверку на бота.
-        # Опрашиваем страницу до 2 минут, пока не появятся карточки.
-        raw = []
-        if first:
-            print("  [Окей] Если появилась проверка на бота —")
-            print("         пройдите её в открытом окне браузера.")
-            print("         Скрипт ждёт появления товаров (до 2 минут)...")
-        max_wait = 120 if first else 12
-        waited = 0
-        while waited < max_wait:
-            await close_popups(page)
-            raw = await page.evaluate(OKEY_EXTRACT_JS)
-            if raw:
-                break
-            await page.wait_for_timeout(2000)
-            waited += 2
-
-        # На первой странице сохраняем HTML для отладки селекторов
-        if first:
-            first = False
-            try:
-                with open("debug_okey.html", "w", encoding="utf-8") as f:
-                    f.write(await page.content())
-            except Exception:
-                pass
-
-        batch = []
-        for it in raw:
-            cur = okey_price(it.get("cur", ""))
-            old = okey_price(it.get("old", ""))
-            if not old or old == cur:
-                batch.append({"Название": it["name"], "Цена со скидкой": cur, "Цена без скидки": ""})
-            else:
-                batch.append({"Название": it["name"], "Цена со скидкой": cur, "Цена без скидки": old})
-
-        all_products.extend(batch)
-        print(f"  [Окей] beginIndex={begin} +{len(batch)}")
-
-        if len(batch) < page_size:
-            break
-        begin += page_size
-
-    products = dedupe(all_products)
-    results["Окей"] = products
-    print(f"  Итого: {len(products)}")
 
 
 # ===================================================================
@@ -762,16 +537,11 @@ async def scrape_all(headless=False, query=None):
         page = await context.new_page()
 
         # Каждый магазин использует свои cookie/сессии,
-        # поэтому запускаем последовательно на одной странице
+        # поэтому запускаем последовательно на одной странице.
+        # Лента и Окей блокируют автобраузер — собираются через реальный
+        # Chrome отдельными скриптами (lenta_*_parser, okey_parser).
         await run_magnit(context, page, results)
-        # Лента отключена в автосборе — сайт блокирует автобраузер (401/Qrator)
-        # и больше не отдаёт каталог по кукам адреса. Обе Ленты собираются
-        # через реальный Chrome: lenta_giper_parser.py и lenta_multi.py.
-        # await run_lenta(context, page, results)
         await run_auchan(context, page, results)
-        # Окей (okeydostavka) пока отключён — сайт блокирует автобраузер.
-        # Обновляется отдельным скриптом okey_parser.py через реальный Chrome.
-        # await run_okey(context, page, results)
 
         await browser.close()
     return results
@@ -785,6 +555,9 @@ async def main():
     results = await scrape_all(headless=False)
 
     # -- Сохраняем всё в один Excel, каждый магазин — отдельный лист --
+    # pandas нужен только здесь (ручной запуск) — импортируем лениво,
+    # чтобы конвейер и сервер без pandas работали.
+    import pandas as pd
     print("\n" + "=" * 55)
     with pd.ExcelWriter(OUTPUT_FILE, engine="openpyxl") as writer:
         for label, products in results.items():

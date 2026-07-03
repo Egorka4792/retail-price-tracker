@@ -18,12 +18,7 @@
 Собирает по всем адресам, усредняет и пишет "Лента Супер" в базу.
 """
 import asyncio
-import os
-import signal
-import socket
-import subprocess
 import sys
-import time
 from playwright.async_api import async_playwright
 
 import db
@@ -32,9 +27,9 @@ from magnit_knorr_parser import (
     lenta_build_headers, lenta_search, close_popups, average_products,
 )
 from db import save_results
+from scraper_common import ensure_chrome
 
 SEARCH_QUERY = "кнорр"
-CHROME_BIN = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 # Каждый адрес = свой профиль Chrome + свой порт отладки.
 # Профиль 1 — тот, что уже настроен (lenta-super). 2 и 3 — новые.
@@ -49,45 +44,9 @@ LENTA_ADDRESSES = [
 GIPER_LOOKALIKE = 28
 
 
-def _port_open(port):
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.settimeout(0.5)
-        return s.connect_ex(("127.0.0.1", port)) == 0
-
-
-def kill_port(port):
-    """Убить процесс, слушающий порт (старый debug-Chrome)."""
-    try:
-        res = subprocess.run(["lsof", "-ti", f"tcp:{port}"],
-                             capture_output=True, text=True)
-        for pid in res.stdout.split():
-            try:
-                os.kill(int(pid), signal.SIGKILL)
-            except Exception:
-                pass
-    except Exception:
-        pass
-
-
 def launch_chrome(profile, port):
-    # Всегда поднимаем СВЕЖИЙ Chrome: повторный CDP-коннект к уже
-    # использованному инстансу падает ("context management not supported").
-    # Поэтому сначала убиваем старый Chrome на этом порту, потом запускаем заново.
-    # Адрес профиля сохранён в его папке — при перезапуске подтянется сам.
-    kill_port(port)
-    time.sleep(1)
-    subprocess.Popen(
-        [CHROME_BIN,
-         f"--remote-debugging-port={port}",
-         f"--user-data-dir={os.path.expanduser(profile)}",
-         "https://lenta.com/"],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
-    for _ in range(30):
-        if _port_open(port):
-            time.sleep(3)
-            return
-        time.sleep(1)
+    # Всегда СВЕЖИЙ Chrome (fresh): адрес сохранён в папке профиля — подтянется сам.
+    ensure_chrome(profile, port, "https://lenta.com/", fresh=True)
 
 
 async def collect_one(port, idx, brands):

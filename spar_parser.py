@@ -11,26 +11,18 @@ API: GET https://search-myspar.ext-geoprod.1221sys.ru/?query=<бренд>&locati
 ВАЖНО: нужен российский IP (VPN выкл).
 """
 import json
-import re
 import urllib.parse
 import urllib.request
 
 import db
 from db import save_results
+from scraper_common import parse_price as _price
 
 SPAR_API      = "https://search-myspar.ext-geoprod.1221sys.ru/"
 SPAR_LOCATION = "1508"        # магазин СПАР (location). Уточнить, что это Москва.
 SPAR_LABEL    = "СПАР"
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36")
-
-
-def _price(s):
-    """'139.9 ₽' -> '139.9'; '' -> ''."""
-    if not s:
-        return ""
-    m = re.search(r"(\d[\d\s]*[.,]?\d*)", str(s).replace("\xa0", " "))
-    return m.group(1).replace(" ", "").replace(",", ".").rstrip(".") if m else ""
 
 
 def spar_search(query, location=SPAR_LOCATION, limit=100):

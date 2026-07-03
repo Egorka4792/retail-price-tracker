@@ -7,7 +7,9 @@
       "Bash(python3 *)",
       "Bash(git init *)",
       "Bash(git config *)",
-      "Bash(git add *)"
+      "Bash(git add *)",
+      "Bash(git commit -m 'Исходное состояние проекта + параллельный update_all *)",
+      "Bash(git commit -q -m 'Рефакторинг: общий scraper_common.py, удалён мёртвый код, pandas не нужен серверу *)"
     ]
   }
 }

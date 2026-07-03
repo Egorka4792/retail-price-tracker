@@ -21,69 +21,16 @@ okeydostavka блокирует автоматический браузер, п�
 """
 
 import asyncio
-import os
-import re
-import signal
-import socket
-import subprocess
-import time
 from playwright.async_api import async_playwright
+
+from scraper_common import ensure_chrome, parse_price, dedupe
 
 SEARCH_QUERY = "Кнорр"
 CDP_PORT     = 9222
 CDP_URL      = f"http://localhost:{CDP_PORT}"
 COLUMNS      = ["Название", "Цена со скидкой", "Цена без скидки"]
 
-CHROME_BIN     = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-CHROME_PROFILE = os.path.expanduser("~/chrome-debug-okey")
-
-
-def _port_open(port):
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.settimeout(0.5)
-        return s.connect_ex(("127.0.0.1", port)) == 0
-
-
-def kill_port(port):
-    """Убить процесс, слушающий порт (старый debug-Chrome)."""
-    try:
-        res = subprocess.run(["lsof", "-ti", f"tcp:{port}"],
-                             capture_output=True, text=True)
-        for pid in res.stdout.split():
-            try:
-                os.kill(int(pid), signal.SIGKILL)
-            except Exception:
-                pass
-    except Exception:
-        pass
-
-
-def ensure_chrome():
-    """
-    Поднимаем СВЕЖИЙ отладочный Chrome (отдельный профиль).
-    Повторный CDP-коннект к уже использованному инстансу падает
-    ("context management not supported"), поэтому сначала убиваем старый
-    Chrome на порту, потом запускаем заново. Профиль сохраняет «пропуск»
-    проверки на бота — обычно проходить надо один раз.
-    """
-    kill_port(CDP_PORT)
-    time.sleep(1)
-    print("  Запускаю отладочный Chrome (отдельное окно)...")
-    subprocess.Popen(
-        [CHROME_BIN,
-         f"--remote-debugging-port={CDP_PORT}",
-         f"--user-data-dir={CHROME_PROFILE}",
-         "https://www.okeydostavka.ru/"],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
-    # Ждём пока поднимется порт
-    for _ in range(30):
-        if _port_open(CDP_PORT):
-            print("  Chrome поднялся.")
-            time.sleep(3)
-            return
-        time.sleep(1)
-    print("   Chrome не поднял порт за 30 сек — продолжаю всё равно.")
+CHROME_PROFILE = "~/chrome-debug-okey"
 
 OKEY_SEARCH_URL = (
     "https://www.okeydostavka.ru/webapp/wcs/stores/servlet/SearchDisplay"
@@ -128,22 +75,7 @@ OKEY_EXTRACT_JS = """
 """
 
 
-def okey_price(text):
-    if not text:
-        return ""
-    m = re.search(r"(\d[\d\s]*[.,]?\d*)", text.replace("\xa0", " "))
-    if not m:
-        return ""
-    return m.group(1).replace(" ", "").replace(",", ".").rstrip(".")
-
-
-def dedupe(lst):
-    seen, out = set(), []
-    for p in lst:
-        k = p["Название"].lower()
-        if k not in seen:
-            seen.add(k); out.append(p)
-    return out
+okey_price = parse_price   # прежнее имя — та же логика, теперь общая
 
 
 async def main():
@@ -154,7 +86,8 @@ async def main():
     import db
     db.set_brand("Кнорр")   # Окей собирает только Кнорр → пишем в базу Кнорра
 
-    ensure_chrome()
+    # Всегда СВЕЖИЙ Chrome (fresh): повторный CDP-коннект к использованному падает.
+    ensure_chrome(CHROME_PROFILE, CDP_PORT, "https://www.okeydostavka.ru/", fresh=True)
 
     async with async_playwright() as pw:
         try:

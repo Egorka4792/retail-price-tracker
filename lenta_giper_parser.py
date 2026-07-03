@@ -24,65 +24,18 @@
 """
 
 import asyncio
-import os
-import signal
-import socket
-import subprocess
-import time
 from playwright.async_api import async_playwright
 
 import db
 import magnit_knorr_parser as mp
 from magnit_knorr_parser import lenta_build_headers, lenta_search
 from db import save_results
+from scraper_common import ensure_chrome
 
 SEARCH_QUERY   = "кнорр"
 CDP_PORT       = 9222
 CDP_URL        = f"http://localhost:{CDP_PORT}"
-CHROME_BIN     = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-CHROME_PROFILE = os.path.expanduser("~/chrome-debug-okey")  # тот же профиль, что у Окей
-
-
-def _port_open(port):
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.settimeout(0.5)
-        return s.connect_ex(("127.0.0.1", port)) == 0
-
-
-def kill_port(port):
-    """Убить процесс, слушающий порт (старый debug-Chrome)."""
-    try:
-        res = subprocess.run(["lsof", "-ti", f"tcp:{port}"],
-                             capture_output=True, text=True)
-        for pid in res.stdout.split():
-            try:
-                os.kill(int(pid), signal.SIGKILL)
-            except Exception:
-                pass
-    except Exception:
-        pass
-
-
-def ensure_chrome():
-    # Всегда поднимаем СВЕЖИЙ Chrome: повторный CDP-коннект к уже использованному
-    # инстансу падает ("context management not supported"). Убиваем старый на порту
-    # и запускаем заново. Выбранный адрес сохранён в профиле — подтянется сам.
-    kill_port(CDP_PORT)
-    time.sleep(1)
-    print("  Запускаю отладочный Chrome на lenta.com...")
-    subprocess.Popen(
-        [CHROME_BIN,
-         f"--remote-debugging-port={CDP_PORT}",
-         f"--user-data-dir={CHROME_PROFILE}",
-         "https://lenta.com/"],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
-    for _ in range(30):
-        if _port_open(CDP_PORT):
-            time.sleep(3)
-            return
-        time.sleep(1)
-    print("   Chrome не поднял порт за 30 сек — продолжаю.")
+CHROME_PROFILE = "~/chrome-debug-okey"  # тот же профиль, что у Окей
 
 
 async def run(brands):
@@ -128,7 +81,8 @@ def main():
     print("=" * 55)
 
     brands = list(db.BRANDS.keys())   # Кнорр + Heinz + Hellmann's
-    ensure_chrome()
+    # Всегда СВЕЖИЙ Chrome (fresh): адрес Гипера сохранён в профиле, подтянется сам.
+    ensure_chrome(CHROME_PROFILE, CDP_PORT, "https://lenta.com/", fresh=True)
     res = asyncio.run(run(brands))
     if not res:
         print("  Не удалось подключиться к Chrome.")
