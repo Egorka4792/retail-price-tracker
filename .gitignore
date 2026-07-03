@@ -8,6 +8,7 @@ backups/
 # отладочный и служебный мусор
 debug_okey.html
 knorr_scrape.log
+knorr_backup.log
 __pycache__/
 *.pyc
 .DS_Store
