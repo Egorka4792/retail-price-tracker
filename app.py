@@ -230,6 +230,11 @@ XL_LGREEN = "E2EFDA"   # тема Lighter 80%: светло-зелёный (пр
 XL_LGRAY  = "F2F2F2"   # тема Darker 5%: светло-серый (обычная)
 XL_PEACH  = "FCE4D6"   # тема Lighter 80%: бежево-персиковый (разделитель)
 XL_GOOD   = "C6E0B4"   # тема: светло-зелёный (подсветка выгодного)
+# Встроенные стили Excel «Плохой/Хороший» — для подсветки изменений цен
+XL_UP_FILL,   XL_UP_FONT   = "FFC7CE", "9C0006"   # подорожало: светло-красный
+XL_DOWN_FILL, XL_DOWN_FONT = "C6EFCE", "006100"   # подешевело: светло-зелёный
+XL_NEW_FILL,  XL_NEW_FONT  = "DDEBF7", "1F4E78"   # появилось: светло-синий
+XL_GONE_FILL, XL_GONE_FONT = "F2F2F2", "595959"   # пропало: серый
 
 
 def _write_matrix_sheet(ws, m):
@@ -249,6 +254,10 @@ def _write_matrix_sheet(ws, m):
     avg_hdr_fill = PatternFill("solid", fgColor=XL_PURPLE) # шапка столбцов средних
     avg_p_fill = PatternFill("solid", fgColor=XL_LGREEN)
     avg_r_fill = PatternFill("solid", fgColor=XL_LGRAY)
+    up_fill    = PatternFill("solid", fgColor=XL_UP_FILL)    # подорожало
+    down_fill  = PatternFill("solid", fgColor=XL_DOWN_FILL)  # подешевело
+    up_font    = Font(size=10, bold=True, color=XL_UP_FONT)
+    down_font  = Font(size=10, bold=True, color=XL_DOWN_FONT)
     thin = Side(style="thin", color="BFBFBF")
     border = Border(left=thin, right=thin, top=thin, bottom=thin)
     avgcol = 3 + len(stores) * 2                          # первый столбец средних
@@ -304,6 +313,14 @@ def _write_matrix_sheet(ws, m):
             for cc, fill in ((cp, promo_fill), (cr, reg_fill)):
                 cc.alignment = center; cc.border = border; cc.fill = fill
                 cc.number_format = "0.00 ₽"
+            # Подсветка изменения vs прошлый сбор: красим ячейку с ТЕКУЩЕЙ
+            # ценой (промо, если есть скидка, иначе обычную).
+            if cell and cell.get("direction") in ("up", "down"):
+                target = cp if pm is not None else cr
+                if cell["direction"] == "up":
+                    target.fill = up_fill; target.font = up_font
+                else:
+                    target.fill = down_fill; target.font = down_font
             col += 2
         # средние по строке — ФОРМУЛАМИ (видно и можно менять в Excel).
         # промо-ячейки строки: столбцы 3,5,7,… ; обычная: 4,6,8,…
@@ -316,6 +333,10 @@ def _write_matrix_sheet(ws, m):
             cc.font = sub_font; cc.number_format = "0.00 ₽"
         prev_cat = item["category"]
         row += 1
+
+    # -- Легенда подсветки --
+    lg = ws.cell(row + 1, 2, "Заливка цены:  красная — подорожало,  зелёная — подешевело  (vs прошлый сбор)")
+    lg.font = Font(italic=True, size=9, color="808080")
 
     # -- Размеры и заморозка --
     ws.column_dimensions["A"].width = 16
@@ -442,6 +463,104 @@ def _write_analytics_sheet(ws, brand_cat_avg, brands, brand_avg_col):
         ws.add_chart(chart, get_column_letter(len(brands) + 4) + "3")
 
 
+def _write_changes_sheet(ws, data):
+    """Лист «Изменения»: по каждому бренду — подорожало / подешевело /
+    появилось / пропало (vs прошлый сбор). data — список dict по брендам."""
+    center = Alignment(horizontal="center", vertical="center")
+    left   = Alignment(horizontal="left", vertical="center", wrap_text=True)
+    thin = Side(style="thin", color="BFBFBF")
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+    brand_fill = PatternFill("solid", fgColor=XL_BLUE)
+
+    ws["A1"] = "Изменения цен и ассортимента — по сравнению с прошлым сбором"
+    ws["A1"].font = Font(bold=True, size=13)
+    row = 3
+
+    def _section(title, fill_hex, font_hex, headers):
+        nonlocal row
+        c = ws.cell(row, 1, title)
+        c.font = Font(bold=True, size=11, color=font_hex)
+        c.fill = PatternFill("solid", fgColor=fill_hex)
+        for j in range(2, 6):
+            ws.cell(row, j).fill = PatternFill("solid", fgColor=fill_hex)
+        row += 1
+        for j, h in enumerate(headers):
+            hc = ws.cell(row, j + 1, h)
+            hc.font = Font(bold=True, size=10); hc.border = border; hc.alignment = center
+        row += 1
+
+    def _empty():
+        nonlocal row
+        ws.cell(row, 1, "— нет").font = Font(italic=True, size=10, color="808080")
+        row += 1
+
+    for d in data:
+        # -- заголовок бренда --
+        b = ws.cell(row, 1, d["brand"])
+        b.font = Font(bold=True, size=12, color="FFFFFF"); b.fill = brand_fill
+        for j in range(2, 6):
+            ws.cell(row, j).fill = brand_fill
+        ws.cell(row, 5, d["date"]).font = Font(size=10, color="FFFFFF")
+        row += 1
+
+        # -- подорожало --
+        _section(f"▲ Подорожало ({len(d['ups'])})", XL_UP_FILL, XL_UP_FONT,
+                 ["Магазин", "Товар", "Было, ₽", "Стало, ₽", "Изм. %"])
+        for r in d["ups"]:
+            ws.cell(row, 1, r["store"]).border = border
+            n = ws.cell(row, 2, r["name"]); n.border = border; n.alignment = left
+            c1 = ws.cell(row, 3, r["prev_discount"]); c2 = ws.cell(row, 4, r["price_discount"])
+            c3 = ws.cell(row, 5, r["pct"])
+            for cc in (c1, c2): cc.number_format = "0.00 ₽"; cc.border = border; cc.alignment = center
+            c3.number_format = '+0.0"%";-0.0"%"'; c3.border = border; c3.alignment = center
+            c3.font = Font(bold=True, color=XL_UP_FONT)
+            row += 1
+        if not d["ups"]: _empty()
+        row += 1
+
+        # -- подешевело --
+        _section(f"▼ Подешевело ({len(d['downs'])})", XL_DOWN_FILL, XL_DOWN_FONT,
+                 ["Магазин", "Товар", "Было, ₽", "Стало, ₽", "Изм. %"])
+        for r in d["downs"]:
+            ws.cell(row, 1, r["store"]).border = border
+            n = ws.cell(row, 2, r["name"]); n.border = border; n.alignment = left
+            c1 = ws.cell(row, 3, r["prev_discount"]); c2 = ws.cell(row, 4, r["price_discount"])
+            c3 = ws.cell(row, 5, r["pct"])
+            for cc in (c1, c2): cc.number_format = "0.00 ₽"; cc.border = border; cc.alignment = center
+            c3.number_format = '+0.0"%";-0.0"%"'; c3.border = border; c3.alignment = center
+            c3.font = Font(bold=True, color=XL_DOWN_FONT)
+            row += 1
+        if not d["downs"]: _empty()
+        row += 1
+
+        # -- появилось --
+        _section(f"● Появилось ({len(d['appeared'])})", XL_NEW_FILL, XL_NEW_FONT,
+                 ["Магазин", "Товар", "Цена, ₽", "", ""])
+        for r in d["appeared"]:
+            ws.cell(row, 1, r["store"]).border = border
+            n = ws.cell(row, 2, r["name"]); n.border = border; n.alignment = left
+            c = ws.cell(row, 3, r["price"]); c.number_format = "0.00 ₽"; c.border = border; c.alignment = center
+            row += 1
+        if not d["appeared"]: _empty()
+        row += 1
+
+        # -- пропало --
+        _section(f"○ Пропало ({len(d['disappeared'])})", XL_GONE_FILL, XL_GONE_FONT,
+                 ["Магазин", "Товар", "", "", ""])
+        for r in d["disappeared"]:
+            ws.cell(row, 1, r["store"]).border = border
+            n = ws.cell(row, 2, r["name"]); n.border = border; n.alignment = left
+            row += 1
+        if not d["disappeared"]: _empty()
+        row += 2   # отступ перед следующим брендом
+
+    ws.column_dimensions["A"].width = 16
+    ws.column_dimensions["B"].width = 56
+    for col in "CDE":
+        ws.column_dimensions[col].width = 11
+    ws.freeze_panes = "A2"
+
+
 @app.route("/export")
 def export():
     req_date = request.args.get("date")
@@ -451,6 +570,7 @@ def export():
     used_date = None
     brand_cat_avg = {}           # {бренд: {категория: средняя промо}} — для аналитики
     brand_avg_col = {}           # {бренд: буква столбца «Ср. промо» на его листе}
+    changes_data = []            # по брендам: подорожало/подешевело/появилось/пропало
 
     # Каждый бренд — на свой лист, со своей матрицей (все категории, все магазины).
     for brand in db.BRANDS:
@@ -474,6 +594,21 @@ def export():
             if v["promo"] is not None:
                 agg.setdefault(v["category"], []).append(v["promo"])
         brand_cat_avg[brand] = {c: round(sum(x) / len(x), 2) for c, x in agg.items()}
+        # изменения vs прошлый сбор — для листа «Изменения»
+        rows_ch, _prev = get_rows_with_change(d)
+        appeared, disappeared = get_assortment_changes(d)
+        changes_data.append({
+            "brand": brand, "date": d,
+            "ups":   sorted([r for r in rows_ch if r["direction"] == "up"],
+                            key=lambda r: -(r["pct"] or 0)),
+            "downs": sorted([r for r in rows_ch if r["direction"] == "down"],
+                            key=lambda r: (r["pct"] or 0)),
+            "appeared": appeared, "disappeared": disappeared,
+        })
+
+    # -- Лист «Изменения» (подорожало/подешевело/появилось/пропало) --
+    if changes_data:
+        _write_changes_sheet(wb.create_sheet("Изменения"), changes_data)
 
     # -- Лист аналитики + попарные сравнения брендов --
     present = [b for b in db.BRANDS if b in brand_cat_avg]

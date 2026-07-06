@@ -643,7 +643,10 @@ def get_matrix(date, category="Все"):
         g["names"].append(r["name"])
         promo = r["price_discount"]
         regular = r["price_regular"] if r["price_regular"] else r["price_discount"]
-        g["cells"][r["store"]] = {"promo": promo, "regular": regular}
+        # direction/pct — изменение vs прошлый сбор (для подсветки в Excel);
+        # сайт (heatmap и др.) эти ключи просто игнорирует.
+        g["cells"][r["store"]] = {"promo": promo, "regular": regular,
+                                  "direction": r["direction"], "pct": r["pct"]}
 
     out = []
     for g in groups.values():
