@@ -232,7 +232,7 @@ XL_PEACH  = "FCE4D6"   # тема Lighter 80%: бежево-персиковый
 XL_GOOD   = "C6E0B4"   # тема: светло-зелёный (подсветка выгодного)
 # Встроенные стили Excel «Плохой/Хороший» — для подсветки изменений цен
 XL_UP_FILL,   XL_UP_FONT   = "FFC7CE", "9C0006"   # подорожало: светло-красный
-XL_DOWN_FILL, XL_DOWN_FONT = "C6EFCE", "006100"   # подешевело: светло-зелёный
+XL_DOWN_FILL, XL_DOWN_FONT = "A9D08E", "1F4E1F"   # подешевело: зелёный (потемнее — заметнее)
 XL_NEW_FILL,  XL_NEW_FONT  = "DDEBF7", "1F4E78"   # появилось: светло-синий
 XL_GONE_FILL, XL_GONE_FONT = "F2F2F2", "595959"   # пропало: серый
 
@@ -510,7 +510,8 @@ def _write_changes_sheet(ws, data):
             ws.cell(row, 1, r["store"]).border = border
             n = ws.cell(row, 2, r["name"]); n.border = border; n.alignment = left
             c1 = ws.cell(row, 3, r["prev_discount"]); c2 = ws.cell(row, 4, r["price_discount"])
-            c3 = ws.cell(row, 5, r["pct"])
+            # процент — ФОРМУЛОЙ по «Было»/«Стало»: видно, что и откуда считается
+            c3 = ws.cell(row, 5, f'=IFERROR((D{row}-C{row})/C{row}*100,"")')
             for cc in (c1, c2): cc.number_format = "0.00 ₽"; cc.border = border; cc.alignment = center
             c3.number_format = '+0.0"%";-0.0"%"'; c3.border = border; c3.alignment = center
             c3.font = Font(bold=True, color=XL_UP_FONT)
@@ -525,7 +526,8 @@ def _write_changes_sheet(ws, data):
             ws.cell(row, 1, r["store"]).border = border
             n = ws.cell(row, 2, r["name"]); n.border = border; n.alignment = left
             c1 = ws.cell(row, 3, r["prev_discount"]); c2 = ws.cell(row, 4, r["price_discount"])
-            c3 = ws.cell(row, 5, r["pct"])
+            # процент — ФОРМУЛОЙ по «Было»/«Стало»: видно, что и откуда считается
+            c3 = ws.cell(row, 5, f'=IFERROR((D{row}-C{row})/C{row}*100,"")')
             for cc in (c1, c2): cc.number_format = "0.00 ₽"; cc.border = border; cc.alignment = center
             c3.number_format = '+0.0"%";-0.0"%"'; c3.border = border; c3.alignment = center
             c3.font = Font(bold=True, color=XL_DOWN_FONT)
