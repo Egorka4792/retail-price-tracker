@@ -27,7 +27,9 @@ from playwright.async_api import async_playwright
 
 import db
 import magnit_knorr_parser as mp
-from magnit_knorr_parser import lenta_build_headers, lenta_search, lenta_set_store
+from magnit_knorr_parser import (
+    lenta_build_headers, lenta_search, lenta_set_store, average_products,
+)
 from db import save_results
 from scraper_common import ensure_chrome
 from lenta_config import LENTA_STORES
@@ -43,18 +45,22 @@ async def _whoami():
         ctx = b.contexts[0] if b.contexts else await b.new_context()
         ck = {c["name"]: c["value"] for c in await ctx.cookies("https://lenta.com")}
         try:
-            m = json.loads(urllib.parse.unquote(ck["App_Cache_MissionAddressMode"]))["ma"]
-            print(f"storeId={m.get('i')}  режим={json.loads(urllib.parse.unquote(ck['App_Cache_MissionAddressMode'])).get('t')}")
+            full = json.loads(urllib.parse.unquote(ck["App_Cache_MissionAddressMode"]))
+            m = full["ma"]
+            # mt=HM гипермаркет, SM/остальное — супермаркет (ориентир, проверь глазами)
+            group = "Лента Гипер" if m.get("mt") == "HM" else "Лента Супер"
+            print(f"storeId={m.get('i')}  режим={full.get('t')}  тип={m.get('mt')} → {group}")
             print(f"  ТК {m.get('t')} · код {m.get('a')} · {m.get('af')}")
             print(f'\n  строка для lenta_config.py:')
-            print(f'  {{"id": {m.get("i")}, "mode": "pickup", "label": "Лента {m.get("t")}"}},')
+            print(f'  {{"id": {m.get("i")}, "mode": "pickup", "group": "{group}", "note": "{m.get("af","")}"}},')
         except Exception as e:
             print("не удалось прочитать магазин из куки:", e)
 
 
 async def collect(brands):
-    """Один проход по всем магазинам конфига. → {label: {brand: [products]}}"""
-    out = {}
+    """Один проход по всем адресам конфига. → {group: {brand: [batch, batch...]}}
+    Каждый адрес — отдельный batch внутри своей группы (для усреднения)."""
+    out = {}   # group -> brand -> список списков товаров (по адресам)
     async with async_playwright() as pw:
         b = await pw.chromium.connect_over_cdp(CDP_URL)
         ctx = b.contexts[0] if b.contexts else await b.new_context()
@@ -66,20 +72,22 @@ async def collect(brands):
         await page.wait_for_timeout(3000)
 
         for st in LENTA_STORES:
-            label, sid, mode = st["label"], st["id"], st.get("mode", "pickup")
+            group, sid, mode = st["group"], st["id"], st.get("mode", "pickup")
+            note = st.get("note", "")
             headers = await lenta_build_headers(ctx, mode=mode)
             status = await lenta_set_store(page, headers, sid, mode)
             if status != 200:
-                print(f"  [{label}] set магазина → HTTP {status}, пропускаю")
+                print(f"  [{group}/{note}] set магазина → HTTP {status}, пропускаю")
                 continue
             await page.wait_for_timeout(2000)
-            per_brand = {}
+            g = out.setdefault(group, {b: [] for b in brands})
             for brand in brands:
                 mp.SEARCH_QUERY = db.BRANDS[brand]["query"]
-                per_brand[brand] = await lenta_search(page, headers, f"{label}/{brand}")
-            out[label] = per_brand
-            n = len(per_brand.get("Кнорр", []))
-            print(f"  [{label}] storeId={sid} ({mode}) — Кнорр {n} тов.")
+                items = await lenta_search(page, headers, f"{group}/{brand}")
+                if items:
+                    g[brand].append(items)
+            n = len(g["Кнорр"][-1]) if g["Кнорр"] else 0
+            print(f"  [{group}] storeId={sid} ({note}) — Кнорр {n} тов.")
         return out
 
 
@@ -99,18 +107,21 @@ def main():
 
     brands = list(db.BRANDS.keys())
     ensure_chrome(CHROME_PROFILE, CDP_PORT, "https://lenta.com/", fresh=True)
-    res = asyncio.run(collect(brands))
+    res = asyncio.run(collect(brands))          # group -> brand -> [batch по адресам]
     if not res:
         print("  Ничего не собрано (окно не прогрето / Qrator).")
         raise RuntimeError("Лента: пустой сбор")
 
-    # Пишем каждый магазин под своим label, по всем брендам.
+    # Внутри группы усредняем адреса (объединяя ассортимент), пишем 1 магазин на группу.
     for brand in brands:
         db.set_brand(brand)
-        batch = {label: per_brand.get(brand, []) for label, per_brand in res.items()}
+        batch = {}
+        for group, per_brand in res.items():
+            batches = per_brand.get(brand, [])
+            batch[group] = average_products(batches) if batches else []
         date = save_results(batch)
-        total = sum(len(v) for v in batch.values())
-        print(f"  {brand}: {total} позиций по {len(batch)} магазинам → за {date}")
+        summ = ", ".join(f"{g} {len(v)}" for g, v in batch.items())
+        print(f"  {brand}: {summ} → за {date}")
     db.set_brand("Кнорр")
     print("\nГотово. Обновите сайт.")
 
