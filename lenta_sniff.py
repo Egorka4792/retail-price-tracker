@@ -1,30 +1,21 @@
 #!/usr/bin/env python3
 """
-Снифер API Ленты: ловит запрос, которым сайт ВЫБИРАЕТ магазин.
+Снифер API Ленты: показывает запросы И ОТВЕТЫ к api-gateway.
 
-Зачем: магазин Лента держит в серверной сессии (не в куке) — подмена
-куки каталог не переключает. Значит есть API-вызов «выбрать магазин».
-Ловим его один раз, дальше сможем переключать магазины программно.
+Ищем запрос со списком точек самовывоза (адрес + storeId вместе),
+чтобы сопоставить адреса ПрайсТюнера со storeId автоматически.
 
 Запуск:
-    python3 lenta_sniff.py          # порт 9226 по умолчанию
-    python3 lenta_sniff.py 9227
+    python3 lenta_sniff.py [порт]
 
-Открой lenta.com в этом окне и РУКАМИ смени магазин/адрес.
-Ловим ВСЕ запросы с телом (POST/PUT/PATCH) на любой домен Ленты,
-кроме шумных (аналитика/catalog). Скинь вывод.
+Ответы, где встречаются адреса/storeId, сохраняются в /tmp/lenta_resp_*.json
 """
 import asyncio
 import sys
 from playwright.async_api import async_playwright
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 9226
-
-# домены-шумелки, которые точно не про выбор магазина
-SKIP = ("google", "yandex", "mail.ru", "criteo", "flocktory", "mindbox",
-        "gstatic", "doubleclick", "vk.com", "facebook", "sentry",
-        "growthbook", "catalog/items", ".png", ".jpg", ".svg", ".css",
-        ".woff", "/metric", "/collect", "/batch")
+SKIP = ("catalog/items", "/pages/", "trackingevent", "clickstream", "otel", "traces")
 
 
 async def main():
@@ -34,33 +25,46 @@ async def main():
         page = ctx.pages[-1] if ctx.pages else await ctx.new_page()
 
         print("=" * 60)
-        print(f"  Слушаю ВСЕ запросы с телом на порту {PORT}.")
-        print("  Смени магазин/адрес на lenta.com руками.")
+        print(f"  Слушаю запросы+ответы api-gateway на порту {PORT}.")
+        print("  Открой/переоткрой список точек самовывоза.")
         print("=" * 60, flush=True)
 
-        seen = set()
+        n = [0]
 
         def on_request(req):
-            if req.method not in ("POST", "PUT", "PATCH"):
-                return
             url = req.url
+            if "lenta" not in url or "api-gateway" not in url:
+                return
             if any(s in url.lower() for s in SKIP):
                 return
-            key = (req.method, url.split("?")[0])
-            if key in seen:
-                return
-            seen.add(key)
             body = req.post_data or ""
-            print(f"\n>>> {req.method} {url}", flush=True)
+            print(f"\n>>> {req.method} {url.split('lenta.com')[-1][:110]}", flush=True)
             if body:
-                print(f"    тело: {body[:600]}", flush=True)
-            # для запроса выбора магазина печатаем ВСЕ заголовки
-            if "delivery/mode/set" in url or "/delivery/mode" in url:
-                print("    --- ЗАГОЛОВКИ ---", flush=True)
-                for k, v in req.headers.items():
-                    print(f"    {k}: {v}", flush=True)
+                print(f"    тело: {body[:300]}", flush=True)
+
+        async def on_response(resp):
+            url = resp.url
+            if "lenta" not in url or "api-gateway" not in url:
+                return
+            if any(s in url.lower() for s in SKIP):
+                return
+            try:
+                text = await resp.text()
+            except Exception:
+                return
+            # интересны ответы, где есть признаки адреса/списка точек
+            low = text.lower()
+            if any(w in low for w in ('"address"', '"storeid"', 'улиц', 'шоссе', 'проспект',
+                                       'бульвар', '"stores"', '"points"', '"pickup"')) and len(text) > 60:
+                n[0] += 1
+                path = f"/tmp/lenta_resp_{n[0]}.json"
+                open(path, "w").write(text)
+                print(f"\n### ОТВЕТ с адресами/store: {url.split('lenta.com')[-1][:90]}", flush=True)
+                print(f"    len={len(text)} → сохранён {path}", flush=True)
+                print(f"    начало: {text[:200]}", flush=True)
 
         page.on("request", on_request)
+        page.on("response", lambda r: asyncio.create_task(on_response(r)))
         while True:
             await asyncio.sleep(1)
 

@@ -79,15 +79,17 @@ async def collect(brands):
             if status != 200:
                 print(f"  [{group}/{note}] set магазина → HTTP {status}, пропускаю")
                 continue
-            await page.wait_for_timeout(2000)
+            await page.wait_for_timeout(1500)
             g = out.setdefault(group, {b: [] for b in brands})
             for brand in brands:
                 mp.SEARCH_QUERY = db.BRANDS[brand]["query"]
                 items = await lenta_search(page, headers, f"{group}/{brand}")
                 if items:
                     g[brand].append(items)
+                await page.wait_for_timeout(1000)   # троттлинг между брендами (429)
             n = len(g["Кнорр"][-1]) if g["Кнорр"] else 0
             print(f"  [{group}] storeId={sid} ({note}) — Кнорр {n} тов.")
+            await page.wait_for_timeout(1500)        # пауза между магазинами
         return out
 
 

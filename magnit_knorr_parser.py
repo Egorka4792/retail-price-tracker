@@ -376,6 +376,7 @@ async def lenta_search(page, headers, label):
 
     all_products = []
     offset = 0
+    throttle_retry = 0
     while True:
         body = json.dumps({
             "query": SEARCH_QUERY,
@@ -427,10 +428,23 @@ async def lenta_search(page, headers, label):
 
         status = result.get("status", 0)
         data   = result.get("data")
+        # 429/503 — троттлинг Ленты при массовом сборе (много магазинов подряд).
+        # Ждём с нарастающей паузой и повторяем этот же offset (до 4 раз).
+        if status in (429, 503):
+            if throttle_retry < 3:
+                throttle_retry += 1
+                # rate-limit Ленты снимается окном ~минута — ждём сразу подольше,
+                # мелкими паузами (2-8с) его не пересидеть.
+                print(f"  [{label}] HTTP {status} — пауза 15с, повтор {throttle_retry}/3")
+                await page.wait_for_timeout(15000)
+                continue
+            print(f"  [{label}] HTTP {status} — лимит не спал, пропускаю")
+            break
         if status != 200 or not data:
             snippet = result.get("text") or result.get("error") or ""
             print(f"  [{label}] HTTP {status} {snippet}")
             break
+        throttle_retry = 0
 
         batch = lenta_parse(data)
         all_products.extend(batch)
