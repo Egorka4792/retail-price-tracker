@@ -33,7 +33,8 @@ knorr-tracker/
 ├── lenta_multi.py          Лента Супер    (адреса 9223-9225, усреднение)
 ├── lenta_giper_multi.py    Лента Гипер    (адреса гиперов 9226-9228, объединение)
 ├── spar_parser.py          СПАР           (публичный API, без браузера)
-├── globus_parser.py        Глобус         (Next.js, shops-Chrome 9230)
+├── globus_multi.py         Глобус         (2 гипера: Широкая 2А + Новоухтомское 2А,
+│                           самовывоз, порты 9231/9232 — полочные цены)
 ├── perekrestok_parser.py   Перекрёсток    (9230)
 ├── pyaterochka_parser.py   Пятёрочка      (9230)
 ├── samokat_parser.py       Самокат        (9230)
