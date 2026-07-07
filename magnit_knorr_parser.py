@@ -301,14 +301,25 @@ async def lenta_build_headers(context):
     Собирает заголовки запроса из куков сессии браузера.
     sessiontoken / deviceid / user-session-id браузер генерирует
     автоматически при загрузке lenta.com.
+    x-delivery-mode берём ИЗ СЕССИИ (cookie MissionAddressMode, поле "t"):
+    доставка → "delivery", самовывоз из магазина → "pickup". Это важно
+    для Ленты Гипер: полочные цены гипермаркета отдаются только в pickup.
     """
+    import urllib.parse as _up, json as _json
     cookies = {c["name"]: c["value"] for c in await context.cookies()}
+    mode = "delivery"
+    try:
+        t = _json.loads(_up.unquote(cookies.get("App_Cache_MissionAddressMode", ""))).get("t")
+        if t:
+            mode = t
+    except Exception:
+        pass
     return {
         "Content-Type": "application/json",
         "client": "angular_web_0.0.2",
         "x-retail-brand": "lo",
         "x-platform": "omniweb",
-        "x-delivery-mode": "delivery",
+        "x-delivery-mode": mode,
         "x-device-os": "Web",
         "x-device-web-platform": "pwa",
         "x-domain": cookies.get("App_Cache_CitySlug", "moscow"),
