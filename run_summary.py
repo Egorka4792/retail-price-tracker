@@ -37,6 +37,13 @@ STEP_STORES = {
 # Окей собирает только Кнорр — для остальных брендов его 0 это норма.
 KNORR_ONLY = {"Окей"}
 
+# Известные «нормальные нули»: магазин просто не продаёт этот бренд.
+# Показываем «·» вместо «0», чтобы не выглядело как сбой.
+NO_BRAND = {
+    "Перекрёсток": {"Кнорр"},
+    "Пятёрочка":   {"Кнорр"},
+}
+
 
 def _store_step(store):
     for step, stores in STEP_STORES.items():
@@ -96,13 +103,15 @@ def summary(errors=None, date=None):
             if errored:
                 cell = "ERR"
             elif n == 0:
-                cell = "·" if (store in KNORR_ONLY and b != "Кнорр") else "0"
+                norm_empty = (store in KNORR_ONLY and b != "Кнорр") \
+                             or b in NO_BRAND.get(store, ())
+                cell = "·" if norm_empty else "0"
             else:
                 cell = str(n)
             cells.append(f"{cell:>12}")
         print(f"  {store:<17}" + "".join(cells))
     print("\n  Легенда: 0 — магазин отработал, но товаров бренда нет; "
-          "· — норм. пусто (магазин только под Кнорр); ERR — шаг упал.")
+          "· — норм. пусто (бренда там и не бывает); ERR — шаг упал.")
 
     # -- подозрительно пустые: 0 по ВСЕМ брендам, но шаг не упал --
     suspicious = []
