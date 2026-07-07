@@ -7,8 +7,8 @@
 В каждом профиле Chrome на online.globus.ru должен быть выбран
 САМОВЫВОЗ из своего гипермаркета — тогда __NEXT_DATA__ отдаёт
 полочные цены этого магазина, а не онлайн-доставку.
-Товары с двух гиперов объединяются, цена = среднее по магазинам,
-где товар есть (при одинаковых ценах среднее ничего не искажает).
+Товары с двух гиперов объединяются, цена = МИНИМАЛЬНАЯ по магазинам,
+где товар есть (где дешевле всего нашли).
 
 РАЗОВАЯ НАСТРОЙКА (один раз):
     python3 globus_multi.py --setup
@@ -27,7 +27,7 @@ import urllib.parse
 from playwright.async_api import async_playwright
 
 import db
-from magnit_knorr_parser import average_products
+from magnit_knorr_parser import merge_products
 from db import save_results
 from scraper_common import ensure_chrome
 
@@ -142,7 +142,7 @@ def main():
 
     for b in brands:
         db.set_brand(b)
-        merged = average_products(per_brand[b]) if per_brand[b] else []
+        merged = merge_products(per_brand[b]) if per_brand[b] else []
         kept = sum(1 for p in merged if db.keep_product(p["Название"]))
         date = save_results({LABEL: merged})
         print(f"  {b}: объединено {len(merged)} (из {len(per_brand[b])} маг.), подходит {kept} → за {date}")

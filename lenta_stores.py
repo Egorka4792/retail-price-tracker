@@ -28,7 +28,7 @@ from playwright.async_api import async_playwright
 import db
 import magnit_knorr_parser as mp
 from magnit_knorr_parser import (
-    lenta_build_headers, lenta_search, lenta_set_store, average_products,
+    lenta_build_headers, lenta_search, lenta_set_store, merge_products,
 )
 from db import save_results
 from scraper_common import ensure_chrome
@@ -114,13 +114,14 @@ def main():
         print("  Ничего не собрано (окно не прогрето / Qrator).")
         raise RuntimeError("Лента: пустой сбор")
 
-    # Внутри группы усредняем адреса (объединяя ассортимент), пишем 1 магазин на группу.
+    # Внутри группы берём МИНИМАЛЬНУЮ цену по адресам (объединяя ассортимент),
+    # пишем 1 магазин на группу («где дешевле всего нашли»).
     for brand in brands:
         db.set_brand(brand)
         batch = {}
         for group, per_brand in res.items():
             batches = per_brand.get(brand, [])
-            batch[group] = average_products(batches) if batches else []
+            batch[group] = merge_products(batches) if batches else []
         date = save_results(batch)
         summ = ", ".join(f"{g} {len(v)}" for g, v in batch.items())
         print(f"  {brand}: {summ} → за {date}")

@@ -109,36 +109,32 @@ def _price_num(s):
         return None
 
 
-def average_products(batches):
+def merge_products(batches):
     """
-    Усредняет цену одного товара по нескольким магазинам.
-    batches — список списков товаров (по одному списку на магазин).
-    Возвращает один список: цена товара = среднее по всем магазинам,
-    где он встретился (промо и обычная — отдельно).
+    Объединяет один товар по нескольким магазинам, беря МИНИМАЛЬНУЮ цену
+    (где дешевле всего нашли). batches — список списков товаров (по магазину).
+    Для товара берём запись с наименьшей ценой со скидкой; «цена без скидки» —
+    из той же (самой дешёвой) записи.
     """
-    agg = {}
+    best = {}   # name -> (promo, regular_str)
     for batch in batches:
         for p in batch:
             name = p["Название"].strip()
-            a = agg.setdefault(name, {"promo": [], "regular": []})
             pv = _price_num(p.get("Цена со скидкой"))
-            rv = _price_num(p.get("Цена без скидки"))
-            if pv is not None:
-                a["promo"].append(pv)
-            if rv is not None:
-                a["regular"].append(rv)
+            if pv is None:
+                continue
+            if name not in best or pv < best[name][0]:
+                best[name] = (pv, p.get("Цена без скидки", ""))
     out = []
-    for name, a in agg.items():
-        if not a["promo"]:
-            continue
-        promo = round(sum(a["promo"]) / len(a["promo"]), 2)
-        reg = round(sum(a["regular"]) / len(a["regular"]), 2) if a["regular"] else None
+    for name, (promo, reg) in best.items():
         out.append({
             "Название":        name,
             "Цена со скидкой": f"{promo:.2f}",
-            "Цена без скидки": f"{reg:.2f}" if reg is not None else "",
+            "Цена без скидки": reg or "",
         })
     return out
+
+
 
 
 def magnit_parse(data):
@@ -260,7 +256,7 @@ async def run_magnit(context, page, results):
                 label=f"{label}/{code}",
             )
             batches.append(products)
-        averaged = average_products(batches)
+        averaged = merge_products(batches)
         results[label] = averaged
         print(f"  Итого {label}: {len(averaged)} товаров (усреднено по {len(codes)} маг.)")
 
