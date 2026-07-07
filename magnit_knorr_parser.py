@@ -296,7 +296,7 @@ def lenta_parse(data):
     return out
 
 
-async def lenta_build_headers(context):
+async def lenta_build_headers(context, mode=None):
     """
     Собирает заголовки запроса из куков сессии браузера.
     sessiontoken / deviceid / user-session-id браузер генерирует
@@ -307,27 +307,62 @@ async def lenta_build_headers(context):
     """
     import urllib.parse as _up, json as _json
     cookies = {c["name"]: c["value"] for c in await context.cookies()}
-    mode = "delivery"
-    try:
-        t = _json.loads(_up.unquote(cookies.get("App_Cache_MissionAddressMode", ""))).get("t")
-        if t:
-            mode = t
-    except Exception:
-        pass
+    if mode is None:                       # не задан явно — берём из сессии
+        mode = "delivery"
+        try:
+            t = _json.loads(_up.unquote(cookies.get("App_Cache_MissionAddressMode", ""))).get("t")
+            if t:
+                mode = t
+        except Exception:
+            pass
     return {
         "Content-Type": "application/json",
+        "accept": "application/json",
         "client": "angular_web_0.0.2",
         "x-retail-brand": "lo",
         "x-platform": "omniweb",
         "x-delivery-mode": mode,
         "x-device-os": "Web",
-        "x-device-web-platform": "pwa",
+        "x-device-web-platform": "desktop_web",
         "x-domain": cookies.get("App_Cache_CitySlug", "moscow"),
         "deviceid": cookies.get("Utk_DvcGuid", ""),
         "x-device-id": cookies.get("Utk_DvcGuid", ""),
         "sessiontoken": cookies.get("Utk_SessionToken", ""),
         "x-user-session-id": cookies.get("UserSessionId", ""),
     }
+
+
+# Эндпоинт выбора магазина в серверной сессии (перехвачен снифером).
+# Магазин Лента держит по sessiontoken, не в куке — переключаем этим запросом.
+LENTA_SET_URL = "https://lenta.com/api-gateway/v1/delivery/mode/set"
+
+
+async def lenta_set_store(page, headers, store_id, mode="pickup"):
+    """Переключает магазин в серверной сессии Ленты (в ОДНОМ окне).
+    Возвращает HTTP-статус (200 = переключилось). headers — из lenta_build_headers.
+    После успешного вызова lenta_search отдаёт каталог этого магазина."""
+    hdr = dict(headers); hdr["x-delivery-mode"] = mode
+    body = json.dumps({"type": mode, "storeId": int(store_id)})
+    js = f"""
+        async () => {{
+            try {{
+                const r = await fetch("{LENTA_SET_URL}", {{
+                    method: "POST", headers: {json.dumps(hdr)},
+                    body: {json.dumps(body)}, credentials: "include"
+                }});
+                return r.status;
+            }} catch(e) {{ return 0; }}
+        }}
+    """
+    for _ in range(3):
+        try:
+            return await page.evaluate(js)
+        except Exception as e:
+            if "context was destroyed" in str(e).lower() or "navigation" in str(e).lower():
+                await page.wait_for_timeout(1500)
+                continue
+            raise
+    return 0
 
 
 async def lenta_search(page, headers, label):

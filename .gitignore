@@ -13,3 +13,6 @@ __pycache__/
 *.pyc
 .DS_Store
 knorr_vse_magaziny.xlsx
+
+# снифер-лог
+/tmp/lenta_sniff.log
