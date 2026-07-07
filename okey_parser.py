@@ -55,11 +55,15 @@ OKEY_EXTRACT_JS = """
         let name = nameEl ? (nameEl.getAttribute('title') || nameEl.textContent).trim() : '';
         if (!name || seen.has(name)) return;
 
+        // Вёрстка WebSphere (см. debug_okey.html):
+        //   текущая/промо: <span id="offerPrice__..." class="price label label-red">
+        //   старая:        <span id="listPrice__..."  class="label small crossed">
         const curEl = tile.querySelector(
-            '.product_price, .price, [class*="ProductPrice"], [class*="price_now"], ' +
-            '[class*="current"], [class*="sale"], .price_value'
+            '[id^="offerPrice"], .product_price, .price, [class*="ProductPrice"], ' +
+            '[class*="price_now"], [class*="current"], [class*="sale"], .price_value'
         );
         const oldEl = tile.querySelector(
+            '[id^="listPrice"], .crossed, [class*="crossed"], ' +
             '.old_price, .was_price, [class*="oldPrice"], [class*="price_old"], ' +
             's, del, strike, [class*="strike"]'
         );
