@@ -121,7 +121,7 @@ def main():
         print("Потом запускайте без --setup:  python3 globus_multi.py")
         return
 
-    per_brand = {b: [] for b in brands}
+    per_brand = {b: [] for b in brands}   # brand -> [(гипер, товары)]
     used = 0
     for i, s in enumerate(GLOBUS_STORES, 1):
         ensure_chrome(s["profile"], s["port"], "https://online.globus.ru/")
@@ -131,7 +131,7 @@ def main():
             used += 1
             for b in brands:
                 if res.get(b):
-                    per_brand[b].append(res[b])
+                    per_brand[b].append((s["hint"], res[b]))
         else:
             print(f"  Гипер {i} пуст — окно не прогрето / анти-бот?")
 
@@ -142,10 +142,13 @@ def main():
 
     for b in brands:
         db.set_brand(b)
-        merged = merge_products(per_brand[b]) if per_brand[b] else []
+        tagged = per_brand[b]                         # [(гипер, товары)]
+        merged = merge_products([it for _, it in tagged]) if tagged else []
         kept = sum(1 for p in merged if db.keep_product(p["Название"]))
         date = save_results({LABEL: merged})
-        print(f"  {b}: объединено {len(merged)} (из {len(per_brand[b])} маг.), подходит {kept} → за {date}")
+        if len(tagged) > 1:                           # разбивка по гиперам
+            db.save_breakdown(LABEL, {hint: it for hint, it in tagged})
+        print(f"  {b}: объединено {len(merged)} (из {len(tagged)} маг.), подходит {kept} → за {date}")
     db.set_brand("Кнорр")
     print("  Готово.")
 

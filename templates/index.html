@@ -65,6 +65,9 @@
 .cmp th{font-size:11px}
 .cmp td.n{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 .cmp td.r{text-align:right;color:var(--muted);text-decoration:line-through;font-size:12px}
+.cmp .expand{cursor:pointer;color:var(--blue);user-select:none}
+.cmp .expand:hover{text-decoration:underline}
+.cmp tr.sub td{border-bottom:1px dashed var(--line)}
 
 /* мобильная таблица → карточки */
 @media(max-width:640px){
@@ -331,11 +334,33 @@ tbl?.querySelectorAll('tbody tr').forEach(tr=>tr.addEventListener('click',()=>{
       document.getElementById('avgReg').textContent=p.avg_regular!=null?p.avg_regular+' ₽':'—';
       document.getElementById('cmpHead').textContent='По магазинам ('+p.count+')';
       const fmt=v=>v!=null?(+v).toFixed(2)+' ₽':'—';
+      const bd=p.breakdown||[];       // сети, которые можно развернуть по адресам
       document.getElementById('cmpBody').innerHTML=p.stores.map(s=>{
         const hl=s.store===store?'background:color-mix(in srgb,var(--accent) 8%,transparent)':'';
         const reg=(s.regular!=null&&s.regular!==s.promo)?fmt(s.regular):'';
-        return '<tr style="'+hl+'"><td>'+s.store+'</td><td class="n">'+fmt(s.promo)+'</td><td class="r">'+reg+'</td></tr>';
+        const can=bd.includes(s.store);
+        const nm=can?('<span class="expand" data-store="'+s.store.replace(/"/g,'&quot;')+'">▸ '+s.store+'</span>'):s.store;
+        return '<tr'+(hl?' style="'+hl+'"':'')+'><td>'+nm+'</td><td class="n">'+fmt(s.promo)+'</td><td class="r">'+reg+'</td></tr>';
       }).join('');
+      // клик по разворачиваемой сети → подгрузить магазины и вставить строками ниже
+      document.querySelectorAll('#cmpBody .expand').forEach(el=>el.addEventListener('click',()=>{
+        const st=el.dataset.store, tr=el.closest('tr');
+        if(tr.dataset.open){ // свернуть
+          let n=tr.nextElementSibling;
+          while(n&&n.classList.contains('sub')){const x=n;n=n.nextElementSibling;x.remove();}
+          delete tr.dataset.open; el.textContent='▸ '+st; return;
+        }
+        fetch('/api/breakdown?date='+encodeURIComponent(CUR_DATE)+'&store='+encodeURIComponent(st)+'&name='+encodeURIComponent(name)+BQ)
+          .then(r=>r.json()).then(rows=>{
+            const lo=rows.length?rows[0].price:null;
+            let html=rows.map(r=>{
+              const isMin=r.price===lo?' style="color:var(--down);font-weight:600"':'';
+              return '<tr class="sub"><td style="padding-left:20px;font-size:12px;color:var(--muted)">'+r.sub+'</td><td class="n"'+isMin+'>'+fmt(r.price)+'</td><td class="r">'+((r.regular!=null&&r.regular!==r.price)?fmt(r.regular):'')+'</td></tr>';
+            }).join('');
+            el.insertAdjacentHTML && tr.insertAdjacentHTML('afterend',html);
+            tr.dataset.open='1'; el.textContent='▾ '+st;
+          }).catch(()=>{});
+      }));
     }).catch(()=>{});
 }));
 function closeModal(){document.getElementById('overlay').classList.remove('show');}

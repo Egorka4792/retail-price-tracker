@@ -81,13 +81,16 @@ async def collect(brands):
                 continue
             await page.wait_for_timeout(1500)
             g = out.setdefault(group, {b: [] for b in brands})
+            last_n = 0
             for brand in brands:
                 mp.SEARCH_QUERY = db.BRANDS[brand]["query"]
                 items = await lenta_search(page, headers, f"{group}/{brand}")
                 if items:
-                    g[brand].append(items)
+                    g[brand].append((note, items))   # помним, с какого адреса
+                    if brand == "Кнорр":
+                        last_n = len(items)
                 await page.wait_for_timeout(1000)   # троттлинг между брендами (429)
-            n = len(g["Кнорр"][-1]) if g["Кнорр"] else 0
+            n = last_n
             print(f"  [{group}] storeId={sid} ({note}) — Кнорр {n} тов.")
             await page.wait_for_timeout(1500)        # пауза между магазинами
         return out
@@ -115,13 +118,19 @@ def main():
         raise RuntimeError("Лента: пустой сбор")
 
     # Внутри группы берём МИНИМАЛЬНУЮ цену по адресам (объединяя ассортимент),
-    # пишем 1 магазин на группу («где дешевле всего нашли»).
+    # пишем 1 магазин на группу («где дешевле всего нашли») + разбивку по адресам.
     for brand in brands:
         db.set_brand(brand)
         batch = {}
         for group, per_brand in res.items():
-            batches = per_brand.get(brand, [])
-            batch[group] = merge_products(batches) if batches else []
+            tagged = per_brand.get(brand, [])            # список (адрес, товары)
+            batch[group] = merge_products([it for _, it in tagged]) if tagged else []
+            # разбивка: {адрес: товары} — суммируем товары, если адрес встретился дважды
+            sub = {}
+            for note, items in tagged:
+                sub.setdefault(note, []).extend(items)
+            if sub:
+                db.save_breakdown(group, sub, date=db.today_msk())
         date = save_results(batch)
         summ = ", ".join(f"{g} {len(v)}" for g, v in batch.items())
         print(f"  {brand}: {summ} → за {date}")

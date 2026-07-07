@@ -195,6 +195,21 @@ def init_db():
                 UNIQUE(store, name)
             )
         """)
+        # store_breakdown — цена товара в КАЖДОМ физическом магазине сети
+        # (напр. по 46 «Магнит у дома» или 11 гиперам Ленты). На дашборд идёт
+        # минимум (таблица prices), а тут храним разбивку — для разворота на сайте.
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS store_breakdown (
+                date           TEXT NOT NULL,
+                parent         TEXT NOT NULL,   -- сеть-группа: «Магнит у дома»
+                sub            TEXT NOT NULL,   -- физ-магазин: «Дубнинская, 32»
+                name           TEXT NOT NULL,
+                price_discount REAL,
+                price_regular  REAL,
+                UNIQUE(date, parent, sub, name)
+            )
+        """)
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_bd ON store_breakdown(date, parent)")
 
 
 def is_brand(name):
@@ -285,6 +300,66 @@ def save_results(results, date=None):
                     ),
                 )
     return date
+
+
+def save_breakdown(parent, sub_products, date=None):
+    """
+    Сохраняет разбивку сети по физическим магазинам.
+    parent — сеть-группа («Магнит у дома»), sub_products — dict
+    {sub_label: [{Название, Цена со скидкой, Цена без скидки}]}.
+    Перезаписывает разбивку этого parent за date. Фильтр бренда — как в prices.
+    """
+    date = date or today_msk()
+    init_db()
+    with get_conn() as conn:
+        conn.execute("DELETE FROM store_breakdown WHERE date=? AND parent=?", (date, parent))
+        for sub, products in sub_products.items():
+            for p in products:
+                nm = p.get("Название", "")
+                if not keep_product(nm):
+                    continue
+                conn.execute(
+                    """INSERT OR REPLACE INTO store_breakdown
+                       (date, parent, sub, name, price_discount, price_regular)
+                       VALUES (?, ?, ?, ?, ?, ?)""",
+                    (date, parent, sub, nm.strip(),
+                     _to_float(p.get("Цена со скидкой")),
+                     _to_float(p.get("Цена без скидки"))),
+                )
+    return date
+
+
+def get_breakdown(date, parent, name):
+    """
+    Для товара (по нормализованному ключу) — цена в каждом физ-магазине сети
+    parent за дату. Возвращает список {sub, price, regular}, дешёвые сверху.
+    Если у магазина несколько вариантов товара — берём минимальную цену.
+    """
+    target = _norm_key(name)
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT sub, name, price_discount, price_regular FROM store_breakdown WHERE date=? AND parent=?",
+            (date, parent)).fetchall()
+    by_sub = {}
+    for r in rows:
+        if _norm_key(r["name"]) != target:
+            continue
+        p = r["price_discount"]
+        if p is None:
+            continue
+        cur = by_sub.get(r["sub"])
+        if cur is None or p < cur["price"]:
+            by_sub[r["sub"]] = {"sub": r["sub"], "price": p, "regular": r["price_regular"]}
+    out = sorted(by_sub.values(), key=lambda x: x["price"])
+    return out
+
+
+def breakdown_parents(date):
+    """Список сетей, у которых есть разбивка за дату (чтобы фронт знал, что разворачивать)."""
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT DISTINCT parent FROM store_breakdown WHERE date=?", (date,)).fetchall()
+    return [r["parent"] for r in rows]
 
 
 def get_all_dates():

@@ -219,7 +219,18 @@ def api_overview():
 def api_position():
     date = request.args.get("date") or (get_all_dates() or [None])[0]
     name = request.args.get("name", "")
-    return jsonify(get_position_compare(date, name))
+    res = get_position_compare(date, name)
+    # какие сети можно развернуть по физическим магазинам (Магнит у дома, Лента…)
+    res["breakdown"] = db.breakdown_parents(date) if date else []
+    return jsonify(res)
+
+
+@app.route("/api/breakdown")
+def api_breakdown():
+    date = request.args.get("date") or (get_all_dates() or [None])[0]
+    store = request.args.get("store", "")
+    name = request.args.get("name", "")
+    return jsonify(db.get_breakdown(date, store, name) if date else [])
 
 
 # Только СТАНДАРТНЫЕ цвета Excel (из базовой палитры color-picker'а).
