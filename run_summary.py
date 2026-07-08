@@ -124,7 +124,7 @@ def summary(errors=None, date=None):
         if total == 0:
             suspicious.append(store)
     if suspicious:
-        print("\n  ⚠ ПОДОЗРИТЕЛЬНО ПУСТО (0 по всем брендам — проверь окно/анти-бот):")
+        print("\n  ПОДОЗРИТЕЛЬНО ПУСТО (0 по всем брендам — проверь окно/анти-бот):")
         print("     " + ", ".join(suspicious))
 
     # -- итоги и категории по брендам --

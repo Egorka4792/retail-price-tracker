@@ -42,7 +42,7 @@ def main():
             conn.execute("DELETE FROM baseline")
             conn.commit()
             left = conn.execute("SELECT COUNT(*) FROM prices").fetchone()[0]
-            print(f"    ✓ применено. В базе осталось {left} строк (только сегодня).")
+            print(f"    применено. В базе осталось {left} строк (только сегодня).")
         conn.close()
 
     if not apply:

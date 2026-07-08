@@ -108,7 +108,7 @@ def main():
     ensure_chrome(CHROME_PROFILE, CDP_PORT, "https://samokat.ru/")
     res = asyncio.run(collect(brands))
     if not res or sum(len(v) for v in res.values()) == 0:
-        print("  ⚠ Ничего не собрано — откройте samokat.ru в окне 9230 (город Москва).")
+        print("  Ничего не собрано — откройте samokat.ru в окне 9230 (город Москва).")
         print("     Базу за сегодня НЕ трогаю (старые данные сохранены).")
         raise RuntimeError("Самокат: пустой сбор (окно 9230 не прогрето)")
 

@@ -101,7 +101,7 @@ def main():
     ensure_chrome(CHROME_PROFILE, CDP_PORT, "https://lavka.yandex.ru/")
     res = asyncio.run(collect(brands))
     if not res or sum(len(v) for v in res.values()) == 0:
-        print("  ⚠ Ничего не собрано — откройте lavka.yandex.ru в окне 9230 (адрес Москва).")
+        print("  Ничего не собрано — откройте lavka.yandex.ru в окне 9230 (адрес Москва).")
         print("     Базу за сегодня НЕ трогаю (старые данные сохранены).")
         raise RuntimeError("Яндекс Лавка: пустой сбор (окно 9230 не прогрето / анти-бот)")
 

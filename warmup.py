@@ -73,7 +73,7 @@ def main():
     for win in WINDOWS:
         if launch(win, force):
             opened += 1
-            print(f"  ✓ порт {win['port']}: {win['todo']}")
+            print(f"  порт {win['port']}: {win['todo']}")
     if opened:
         # ждём, пока порты поднимутся
         time.sleep(4)
