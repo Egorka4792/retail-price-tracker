@@ -21,7 +21,7 @@ sudo mkdir -p /opt/knorr && sudo chown $USER /opt/knorr
 
 Скопируйте файлы сайта **с Мака** (выполнять НА МАКЕ, в новом окне терминала):
 ```bash
-cd /Users/egor
+cd ~
 scp app.py db.py requirements_server.txt root@SERVER_IP:/opt/knorr/
 scp -r templates root@SERVER_IP:/opt/knorr/
 scp prices.db root@SERVER_IP:/opt/knorr/          # первая выгрузка базы
@@ -38,7 +38,7 @@ python3 -m venv venv
 
 Скопируйте `knorr-site.service` на сервер (с Мака):
 ```bash
-scp /Users/egor/knorr-site.service root@SERVER_IP:/tmp/
+scp knorr-site.service root@SERVER_IP:/tmp/
 ```
 На сервере:
 ```bash

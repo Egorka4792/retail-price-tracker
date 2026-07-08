@@ -1,0 +1,6 @@
+# Full project (scraping + site). Server-only subset: requirements_server.txt
+playwright        # browser automation (install browser: playwright install chromium)
+flask             # dashboard
+gunicorn          # WSGI server (production)
+openpyxl          # styled Excel export
+pandas            # optional: manual Excel dump in magnit_knorr_parser

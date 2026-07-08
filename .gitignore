@@ -16,3 +16,6 @@ knorr_vse_magaziny.xlsx
 
 # снифер-лог
 /tmp/lenta_sniff.log
+
+# локальные настройки Claude Code (содержат IP сервера)
+.claude/

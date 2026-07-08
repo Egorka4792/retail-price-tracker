@@ -1,72 +1,114 @@
-# Трекер цен (Кнорр · Hellmann's · Heinz · Магги)
+# Retail Price Tracker
 
-Скрейперы собирают цены по магазинам Москвы на Маке → SQLite → сайт на VPS.
+A production price-intelligence system that tracks four FMCG brands (Knorr,
+Hellmann's, Heinz, Maggi) across **13 Moscow retail chains** — including 36
+Lenta stores and 46 Magnit stores collected individually — and serves the data
+through a live analytics dashboard.
 
-## Как запускать
-```bash
-cd ~/knorr-tracker
+> 🇷🇺 [Russian version of this README](README.ru.md)
 
-python3 warmup.py            # открыть ВСЕ окна Chrome разом (пройти капчи/адреса 1 раз)
-python3 update_all.py        # собрать ВСЕ магазины ПАРАЛЛЕЛЬНО (VPN выкл, окна прогреты) + итог
-python3 update_all.py --serial   # по-старому, строго по очереди (если параллель мешает)
-python3 app.py               # локальный сайт: http://localhost:5050
-bash deploy_site.sh          # выложить КОД (app.py/db.py/templates) на сервер + рестарт
-bash sync_to_server.sh       # выложить ДАННЫЕ (базы prices*.db) на сервер
-python3 run_summary.py       # проверочный итог за день (магазины × бренды + категории)
+Built solo, running daily in production. Every store below is scraped through a
+different technique because every retailer defends its catalog differently.
+
+---
+
+## What it does
+
+- **Collects** prices for ~120 unique products across 13 chains every day, and
+  stores full daily history in SQLite.
+- **Matches the same product across chains** despite each store spelling names
+  differently — a hand-built normalizer (transliteration fixes, a lightweight
+  Russian stemmer, canonical weights, brand-word stripping) so "Knorr Cup-a-Soup
+  Cheese 15.6g" from one store lines up with "КНОРР Сырный суп 15,6 г" from another.
+- **Serves** a Flask dashboard: price matrix, heatmap, per-chain analytics,
+  price-history charts, and a styled Excel export with change highlighting.
+
+Architecture: a home machine scrapes (residential IP + real Chrome profiles) →
+writes SQLite → `rsync` to a VPS → Flask + gunicorn + nginx serves it 24/7.
+The server only ever reads the data, so it has nothing worth compromising.
+
+---
+
+## Engineering highlights
+
+**Reverse-engineered the Lenta store API.** Lenta ties the selected store to a
+server-side session, not a cookie — so naively swapping cookies doesn't change
+the catalog. I sniffed the traffic, found the `delivery/mode/set` endpoint, and
+now switch between **36 stores in a single warm browser window** instead of
+opening one Chrome per address. Their store directory
+(`stores/pickup/search`, 952 points) is queried once to resolve every address to
+a `storeId` automatically.
+
+**Handled anti-bot defenses per-retailer, pragmatically.** Instead of an
+arms race with Qrator/captcha via proxies and stealth plugins, the system drives
+a real Chrome with warmed profiles (captcha passed once, remembered). Each
+retailer gets the cheapest technique that works: direct JSON API (Magnit, SPAR),
+`__NEXT_DATA__` extraction (Globus), or structural DOM scraping when the markup
+is hash-obfuscated (Pyaterochka, Samokat).
+
+**Correctness guards over blind trust.** Empty scrapes never overwrite good
+data. "Canary" checks catch a store profile silently falling back to the wrong
+catalog (e.g. hypermarket → delivery warehouse). A daily summary prints a
+store×brand matrix flagging zeros and errors. These caught a real bug where Okey
+was silently dropping every promo price.
+
+**Store-level drill-down.** When a chain's price is a minimum across 46 physical
+stores, that breakdown used to be thrown away. Now it's persisted — click a
+chain on the dashboard and it expands to every individual store with its price,
+cheapest highlighted.
+
+**Rate-limit aware.** Bulk collection of 36 Lenta stores × 4 brands (144
+requests) trips a 429; the collector backs off and paces requests to stay under
+the limit.
+
+---
+
+## Tech stack
+
+| Area | Tools |
+|------|-------|
+| Scraping | Python · Playwright · Chrome DevTools Protocol · raw HTTP APIs |
+| Data | SQLite (per-brand DBs, full daily history) |
+| Web | Flask · gunicorn · nginx · Chart.js · vanilla JS |
+| Export | openpyxl (styled matrix, formulas, charts) |
+| Ops | systemd · launchd (scheduled scrape + nightly DB backup) · rsync |
+
+No heavy frameworks: SQLite instead of a DB server, vanilla JS instead of a SPA
+build — deliberately matched to the problem size (~200 rows/day).
+
+---
+
+## Repository tour
+
 ```
-Перед сбором — `python3 warmup.py`: откроет все окна debug-Chrome с вкладками
-(9230 магазины · 9222 Окей+Лента Доставка · 9226 Лента Гипер+Супер · 9231/9232 Глобус).
-Пройди капчи/выбери адреса один раз — профили запомнят.
-**VPN всегда ВЫКЛ** (российские магазины блокируют зарубежные IP).
+db.py                  core: per-brand DBs, categorization, cross-store product matching
+app.py                 Flask site: dashboard, matrix, heatmap, Excel export
+update_all.py          pipeline: all chains in parallel groups → summary → sync
+scraper_common.py      shared Chrome/price helpers
 
-## Структура
-```
-knorr-tracker/
-├── app.py                  сайт (Flask): дашборд, матрица, тепловая карта, выгрузка Excel
-├── db.py                   ядро: базы по брендам, категории, сопоставление товаров
-├── update_all.py           главный конвейер: магазины ПАРАЛЛЕЛЬНЫМИ группами → итог → синхронизация
-├── run_summary.py          проверочный итог за день
-│
-│   # ПАРСЕРЫ (по магазинам)
-├── magnit_knorr_parser.py  Магнит (×3) + Ашан + помощники поиска Ленты
-├── scrape_to_db.py         авто-сбор Магнит+Ашан по всем брендам
-├── okey_parser.py          Окей           (debug-Chrome 9222)
-├── lenta_dostavka_parser.py Лента Доставка (9222, склад mp300 — онлайн-цены)
-├── lenta_stores.py         Лента Гипер+Супер (ВСЕ адреса в ОДНОМ окне 9226,
-│                           переключение store_id через API, усреднение по группам)
-├── lenta_config.py         список адресов Ленты (storeId + группа Гипер/Супер)
-├── lenta_sniff.py          снифер API (перехват запросов сайта)
-├── spar_parser.py          СПАР           (публичный API, без браузера)
-├── globus_multi.py         Глобус         (2 гипера: Широкая 2А + Новоухтомское 2А,
-│                           самовывоз, порты 9231/9232 — полочные цены)
-├── perekrestok_parser.py   Перекрёсток    (9230)
-├── pyaterochka_parser.py   Пятёрочка      (9230)
-├── samokat_parser.py       Самокат        (9230)
-├── lavka_parser.py         Яндекс Лавка   (9230)
-│
-│   # ОБСЛУЖИВАНИЕ
-├── clean_heinz.py          чистка базы Heinz по правилу фильтра
-├── reset_history.py        сброс истории (сделать сегодня «днём 1»)
-│
-├── prices*.db              базы по брендам (лежат рядом с db.py — важно!)
-├── templates/              HTML сайта (index / analytics / heatmap)
-├── config_local.py         данные сервера (НЕ публикуется)
-├── deploy_site.sh · sync_to_server.sh · run_daily.sh · seccheck.sh
-│
-├── diagnostics/            dev-инструменты для подключения новых магазинов
-│                           (diag_next/cards/pcard/link — дамп структуры страницы)
-├── docs/                   DEPLOY.md
-├── backup_dbs.py           автобэкап баз: каждую ночь в 3:00 (launchd
-│                           com.egor.knorr.backup) и перед каждым сбором; хранит 30 дней
-└── backups/                снапшоты баз по дням (восстановление: cp backups/... prices.db)
+  # scrapers, one per retailer / technique
+magnit_knorr_parser.py Magnit (×3 formats, 46 stores) + Auchan + Lenta API helpers
+lenta_stores.py        Lenta Hyper+Super — 36 stores in ONE window via API
+lenta_config.py        Lenta store list (storeId + group)
+lenta_sniff.py         traffic sniffer used to reverse the store API
+globus_multi.py        Globus (2 hypermarkets, self-pickup shelf prices)
+okey / perekrestok / pyaterochka / samokat / lavka / spar_parser.py
+
+templates/             dashboard, analytics, heatmap (shared _theme.html design system)
+backup_dbs.py          automatic DB snapshots (nightly + pre-scrape, 30-day retention)
+docs/DEPLOY.md         server setup notes
 ```
 
-## Магазины и бренды
-- Собираются 13 магазинов × 4 бренда. Окей — только Кнорр.
-- Три «Ленты»: Супер (адреса супермаркетов), Гипер (адреса гипермаркетов),
-  Доставка (склад mp300, онлайн-цены). Гипер от Супера отличается только адресом.
-- Heinz фильтруется правилом (несладкие соусы 200 / майонез 300 / классический кетчуп).
-- Сопоставление одинаковых товаров между магазинами — в `db._norm_key`
-  (нормализация написаний, лёгкий стеммер, канон-веса, дроп слов-обёрток).
+See [README.ru.md](README.ru.md) for the operator's runbook (warm-up, daily run,
+deploy).
 
-Отложено: **Озон** (контрафакт — нужен аккуратный отбор).
+---
+
+## Notes
+
+- The dashboard is intentionally public (read-only price data); the server is
+  administered over SSH only.
+- Scraping targets Russian retailers that block foreign IPs, so it runs from a
+  residential connection with VPN off.
+- This is a personal project; retailer names and store addresses are public
+  information used here for price comparison.
